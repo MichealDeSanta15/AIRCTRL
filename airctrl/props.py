@@ -19,6 +19,8 @@ import math
 
 import numpy as np
 
+from .types import INDEX_MCP, L_WRIST, R_WRIST, WRIST
+
 # --------------------------------------------------------------------------- wheel
 
 
@@ -210,8 +212,8 @@ class PropEngine:
         """`fs` is a FrameState; `sig` is the current signal snapshot."""
         out: dict[str, float] = {}
 
-        lw = fs.pose_world[15].copy() if fs.pose_world is not None else None
-        rw = fs.pose_world[16].copy() if fs.pose_world is not None else None
+        lw = fs.pose_world[L_WRIST].copy() if fs.pose_world is not None else None
+        rw = fs.pose_world[R_WRIST].copy() if fs.pose_world is not None else None
         lg = sig.get("hand.L.grip", 0.0)
         rg = sig.get("hand.R.grip", 0.0)
 
@@ -220,10 +222,11 @@ class PropEngine:
 
         for side, obj in (("L", self.sword_l), ("R", self.sword_r)):
             hand = fs.hands.get(side)
-            wrist = hand.world[0] if hand is not None else None
+            wrist = hand.world[WRIST] if hand is not None else None
             direction = None
             if hand is not None:
-                d = hand.world[9] - hand.world[0]
+                # Blade direction = wrist → index MCP, i.e. the line of the gripped hilt.
+                d = hand.world[INDEX_MCP] - hand.world[WRIST]
                 n = float(np.linalg.norm(d))
                 direction = d / n if n > 1e-6 else None
             angle, speed = obj.update(wrist, sig.get(f"hand.{side}.grip", 0.0), direction, dt)
