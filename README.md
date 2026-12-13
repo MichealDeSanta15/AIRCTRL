@@ -84,15 +84,18 @@ XInput and shows what the OS actually sees. If the app says "37% left", Windows 
 
 Read this before you get excited.
 
+- **Sitting at a desk, your legs are invisible.** No webcam on a monitor can see them.
+  Footstep-driven movement therefore cannot work, and AIRCTRL falls back to torso bob.
+  The `desk` profile is built for exactly this and needs no legs.
+- **Depth is the weakest thing the camera measures.** MediaPipe's z estimate carries a
+  bias large enough to pin a stick on its own. It is never mapped raw to an axis here;
+  everything pose-related is measured relative to your own neutral pose first.
 - **Kernel anti-cheat will detect this.** CoD, Valorant, Fortnite and anything with
   EAC, BattlEye or Ricochet will flag both the virtual pad and injected keyboard input.
   **Do not take it online in those games.** Silent Hill 2, Tekken 8 offline, and any
   single-player game work fine. Details in [`docs/INPUT_NOTES.md`](docs/INPUT_NOTES.md).
-- **Kicks need distance.** A webcam at 1 m cannot see your legs. For full-body moves,
-  stand 2–3 m back with the camera at hip height.
-- **Hands need to be visible.** Sitting at a desk with your hands under the keyboard is
-  invisible to any camera. AIRCTRL handles the seated upper-body case; it cannot invent
-  data it cannot see.
+- **Kicks need distance.** At 1 m the camera cannot see your legs. Stand 2–3 m back
+  with the camera at hip height for full-body moves.
 - **The HUD overlay needs borderless windowed mode.** Exclusive fullscreen owns the
   display, as it does for every overlay ever written.
 - **Lighting matters more than hardware.** Backlit rooms cause landmark jitter, and
@@ -115,6 +118,55 @@ Full setup, including troubleshooting: [`docs/INSTALL.md`](docs/INSTALL.md).
 | `F10` | **Panic** — instant output neutralisation |
 | `F9` | Start / stop the engine |
 | `F8` | Toggle the click-through HUD |
+
+## When it doesn't work
+
+Run the diagnostic first. It measures every signal live and names the failure mode,
+instead of leaving you to guess:
+
+```powershell
+.venv\Scripts\python.exe -m airctrl --diagnose
+```
+
+It runs for 15 seconds and tells you to stand still, lean, raise a hand, make fists.
+Then it reports, per signal, which of these is wrong:
+
+| Verdict | Meaning | What it causes |
+|---|---|---|
+| **stuck** | Biased and barely moving | An axis pinned on — e.g. a camera that rotates by itself |
+| **dead** | Never changes | A button that can never fire, an axis that does nothing |
+| **noisy** | Moves, but no stable rest value | Usable on a centred axis, never as a trigger |
+
+It also tells you **what the camera can see**, which is usually the answer.
+
+### "The camera rotates on its own"
+
+An axis was fed a signal with a constant bias. Fixed by auto-centering, but if it still
+drifts, press **Recenter** (or `F7`) while standing in your neutral pose. Centering
+subtracts *your* rest value; a bad rest value means a bad capture.
+
+### "Walking does nothing"
+
+Check `legs in frame` in the diagnostic. If it is 0%, footsteps are impossible and
+`body.speed` falls back to torso bob — which needs you to actually rock or bounce.
+
+**Sitting at a desk, use the `desk` profile.** It moves from torso lean and hand
+position, needs no legs at all, and is centred on your sitting posture:
+
+```powershell
+.venv\Scripts\python.exe -m airctrl --profile desk
+```
+
+### "Nothing responds at all"
+
+Look at `body detected` in the diagnostic. Below ~60% the tracker is not seeing you:
+stand back so your whole body is in frame and put a light source in front of you, not
+behind. The wizard (first launch) checks this.
+
+### "Everything triggers at once"
+
+Landmark jitter from poor lighting. Raise `deadzone` in the profile, run
+Calibration → *Apply suggestions*, and check the diagnostic for `noisy` signals.
 
 ## Writing your own profile
 
