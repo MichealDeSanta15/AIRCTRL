@@ -28,6 +28,14 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--list-cameras", action="store_true")
     parser.add_argument("--check", action="store_true", help="verify models, driver, camera and exit")
+    parser.add_argument(
+        "--diagnose",
+        nargs="?",
+        type=float,
+        const=15.0,
+        metavar="SECONDS",
+        help="measure live signals and explain what is not working",
+    )
     args = parser.parse_args(argv)
 
     if args.list_cameras:
@@ -39,6 +47,11 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.check:
         return _check()
+
+    if args.diagnose is not None:
+        from .diagnose import run as diagnose
+
+        return diagnose(args.diagnose, args.profile, args.camera)
 
     from .engine import Engine, EngineConfig
     from .mapping import Profile
@@ -87,11 +100,12 @@ def main(argv: list[str] | None = None) -> int:
     win.btn_overlay.setChecked(args.overlay)
 
     hotkeys = register(
-        {"panic": "f10", "toggle": "f9", "overlay": "f8"},
+        {"panic": "f10", "toggle": "f9", "overlay": "f8", "recenter": "f7"},
         {
             "panic": win.panic,
             "toggle": win.toggle_run,
             "overlay": lambda: overlay.overlay and overlay.toggle(),
+            "recenter": win.recenter,
         },
     )
 

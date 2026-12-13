@@ -55,6 +55,9 @@ class Wizard(QWidget):
         self._tracker = None
         self._frame: np.ndarray | None = None
         self._state: FrameState | None = None
+        self._legs_seen = 0
+        self._legs_total = 0
+        self.recommended = "default"
 
         self.setWindowTitle("AIRCTRL — first run")
         self.setMinimumSize(720, 560)
@@ -291,12 +294,15 @@ class Wizard(QWidget):
         # Enough of the body visible? Look at ankle visibility.
         from ..types import L_ANKLE, L_HIP, R_ANKLE, R_HIP
 
+        self._legs_total += 1
         ankles = [float(state.pose_score)]
         try:
             ankle_y = (float(state.pose_norm[L_ANKLE][1]) + float(state.pose_norm[R_ANKLE][1])) / 2
             hip_y = (float(state.pose_norm[L_HIP][1]) + float(state.pose_norm[R_HIP][1])) / 2
-            visible = ankle_y < 0.98 and (ankle_y - hip_y) > 0.10
+            visible = state.visible(L_ANKLE) and state.visible(R_ANKLE) and (ankle_y - hip_y) > 0.10
             ankles.append(1.0 if visible else 0.0)
+            if visible:
+                self._legs_seen += 1
         except (IndexError, TypeError):
             ankles.append(0.0)
 
@@ -369,17 +375,44 @@ class Wizard(QWidget):
 
     def _check_thresholds(self) -> None:
         suggestions = self.engine.auto.suggest()
-        if not suggestions:
-            self.threshold_status.setText(
-                "Not enough movement observed yet — the defaults are sensible for most people. "
-                "Come back to Calibration after a minute of play and press 'Apply suggestions'."
+        lines = []
+        if suggestions:
+            lines.append(
+                f"Based on {self.engine.auto.samples} frames of your movement, these "
+                "thresholds suit your body better than the defaults:"
+            )
+            lines.append("")
+            lines.extend(f"   {k} = {v}" for k, v in sorted(suggestions.items()))
+        else:
+            lines.append(
+                "Not enough movement observed yet. The defaults are sensible for most "
+                "people — come back to Calibration after a minute of play and press "
+                "'Apply suggestions'."
             )
             self.apply_cal.setEnabled(False)
-            return
-        lines = "\n".join(f"   {k} = {v}" for k, v in sorted(suggestions.items()))
-        self.threshold_status.setText(
-            f"Based on {self.engine.auto.samples} frames of your movement:\n\n{lines}"
-        )
+
+        # Recommend a profile from what the camera could actually see. Standing at a desk
+        # the legs are never in frame, so a footstep-driven profile silently does nothing.
+        legs_visible = self._legs_seen
+        lines.append("")
+        if legs_visible:
+            lines.append(
+                "Your legs were visible, so any profile works. Start with "
+                "profiles/silenthill2.yaml or profiles/default.yaml."
+            )
+            self.recommended = "silenthill2"
+        else:
+            lines.append(
+                "Your legs were NOT in frame, so footsteps cannot drive movement — "
+                "walking-in-place will do nothing in the walking profiles. Use the "
+                "'desk' profile: it moves from torso lean and hand position instead, "
+                "and is auto-centred on your sitting posture."
+            )
+            lines.append("")
+            lines.append("   Load it in the Profiles tab, or run with --profile desk")
+            self.recommended = "desk"
+
+        self.threshold_status.setText("\n".join(lines))
 
     def go_next(self) -> None:
         if self.step == len(STEP_TITLES) - 1:

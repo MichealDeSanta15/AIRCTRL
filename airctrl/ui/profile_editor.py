@@ -44,6 +44,9 @@ KNOWN_SIGNALS: list[str] = [
     "hand.L.is_fist", "hand.R.is_fist", "hand.L.is_open", "hand.R.is_open",
     "hand.L.is_gun", "hand.R.is_gun", "hand.L.is_pinch", "hand.R.is_pinch",
     "hand.L.present", "hand.R.present",
+    "hand.L.pos.x", "hand.L.pos.y", "hand.R.pos.x", "hand.R.pos.y",
+    "hand.L.visible", "hand.R.visible",
+    "body.legs", "body.step_cadence", "body.bob_cadence",
     "body.L.arm_ext", "body.R.arm_ext", "body.L.wrist_speed", "body.R.wrist_speed",
     "motion.punch.L", "motion.punch.R", "motion.swing.L", "motion.swing.R",
     "motion.raise.L", "motion.raise.R",
@@ -56,8 +59,13 @@ KNOWN_SIGNALS: list[str] = [
 BIPOLAR = {
     "body.lean.x", "body.lean.z", "body.lean.y", "body.stance",
     "hand.L.aim.yaw", "hand.L.aim.pitch", "hand.R.aim.yaw", "hand.R.aim.pitch",
+    "hand.L.pos.x", "hand.L.pos.y", "hand.R.pos.x", "hand.R.pos.y",
     "hand.R.roll", "hand.L.roll", "prop.wheel.angle",
 }
+
+# Signals that describe a deviation from a neutral pose, so a stick axis fed by one of
+# them is measured relative to where you actually rest. See airctrl/centering.py.
+CENTRED = BIPOLAR
 
 
 def _signal_combo(current: str = "") -> QComboBox:

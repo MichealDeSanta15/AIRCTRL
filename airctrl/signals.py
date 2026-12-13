@@ -158,6 +158,12 @@ class SignalEngine:
         speed = clamp((cadence - c.walk_hz * 0.8) / max(0.2, c.sprint_hz - c.walk_hz * 0.8), 0, 1)
         self.bus.set("body.speed", speed, body_conf, "smooth")
         self.bus.set("body.cadence", cadence, body_conf)
+        self.bus.set("body.step_cadence", feats.get("body.step_cadence", 0.0), body_conf)
+        self.bus.set("body.bob_cadence", feats.get("body.bob_cadence", 0.0), body_conf)
+        # Whether the camera can actually see the legs. Drives the fallback from
+        # footfall cadence to torso bob, and is surfaced in the UI so "walking doesn't
+        # work" has a visible cause instead of being a mystery.
+        self.bus.set("body.legs", feats.get("body.legs", 0.0), 1.0)
 
         self.bus.set("body.stance", clamp(feats.get("body.stance", 0.0), -1, 2), body_conf, "smooth")
 
@@ -176,6 +182,21 @@ class SignalEngine:
 
         # ---- hands
         for side in ("L", "R"):
+            # Position relative to the torso. Available even when the hand model misses,
+            # because it only needs the wrist from the pose model — which is what makes
+            # it the dependable choice for pointing-style camera control.
+            self.bus.set(
+                f"hand.{side}.pos.x",
+                clamp(feats.get(f"hand.{side}.pos.x", 0.0), -1.5, 1.5),
+                float(feats.get(f"hand.{side}.visible", 0.0)),
+                "smooth",
+            )
+            self.bus.set(
+                f"hand.{side}.pos.y",
+                clamp(feats.get(f"hand.{side}.pos.y", 0.0), -1.5, 1.5),
+                float(feats.get(f"hand.{side}.visible", 0.0)),
+                "smooth",
+            )
             if side not in fs.hands:
                 self.bus.set(f"hand.{side}.present", 0.0, 0.0)
                 continue

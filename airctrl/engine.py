@@ -78,6 +78,9 @@ class Snapshot:
     active_modes: set[str] = field(default_factory=set)
     gesture_scores: dict[str, float] = field(default_factory=dict)
     suggestions: dict[str, float] = field(default_factory=dict)
+    centering: bool = False  # True while learning the neutral pose
+    neutral: dict[str, float] = field(default_factory=dict)
+    legs_visible: bool = False
 
 
 class Engine:
@@ -173,6 +176,10 @@ class Engine:
         with contextlib.suppress(Exception):
             self.backend.neutral()
         self.enabled = False
+
+    def recenter(self) -> None:
+        """Start a fresh neutral capture on the next ticks."""
+        self.mapper.recenter()
 
     def resume(self) -> None:
         self._panic.clear()
@@ -291,6 +298,9 @@ class Engine:
             active_modes=set(self.mapper.active_modes),
             gesture_scores=dict(self._gesture_scores),
             suggestions=self.auto.suggest() if self.auto.ready else {},
+            centering=self.mapper.centering_active,
+            neutral=self.mapper.centering.snapshot(),
+            legs_visible=self.bus.get("body.legs", 0.0) > 0.5,
         )
 
     def set_profile(self, profile: Profile) -> None:

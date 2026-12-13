@@ -153,10 +153,11 @@ class Tracker:
         if pose_res.pose_landmarks:
             lm = pose_res.pose_landmarks[0]
             state.pose_norm = np.array([[p.x, p.y, p.z] for p in lm], dtype=np.float32)
+            state.pose_vis = np.array([p.visibility for p in lm], dtype=np.float32)
             if pose_res.pose_world_landmarks:
                 wl = pose_res.pose_world_landmarks[0]
                 state.pose_world = np.array([[p.x, p.y, p.z] for p in wl], dtype=np.float32)
-            state.pose_score = float(np.mean([p.visibility for p in lm]))
+            state.pose_score = float(np.mean(state.pose_vis))
 
         box = None
         if self.hand_roi and state.pose_norm is not None:

@@ -50,6 +50,7 @@ class FrameState:
     ts: float = field(default_factory=time.perf_counter)
     pose_norm: np.ndarray | None = None  # (33, 3)
     pose_world: np.ndarray | None = None  # (33, 3) metres, hip-centred
+    pose_vis: np.ndarray | None = None  # (33,) per-landmark visibility, 0..1
     pose_score: float = 0.0
     hands: dict[str, Hand] = field(default_factory=dict)
     frame: np.ndarray | None = None  # BGR image for display
@@ -59,6 +60,17 @@ class FrameState:
 
     def has_pose(self) -> bool:
         return self.pose_norm is not None and self.pose_score > 0.4
+
+    def visible(self, idx: int, threshold: float = 0.5) -> bool:
+        """Is this landmark actually in frame?
+
+        Per-landmark visibility matters: MediaPipe still emits coordinates for a joint
+        it cannot see, guessing at the frame edge. Treating those as real is how
+        "walking" silently never works because the ankles were never on screen.
+        """
+        if self.pose_vis is None or idx >= len(self.pose_vis):
+            return self.pose_norm is not None
+        return bool(self.pose_vis[idx] >= threshold)
 
     def hand(self, side: str) -> Hand | None:
         return self.hands.get(side)

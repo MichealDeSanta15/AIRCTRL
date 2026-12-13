@@ -21,11 +21,26 @@ from pathlib import Path
 
 import yaml
 
+from .centering import CenteringBank
 from .types import VirtualPad
 
 STICK_TARGETS = {"pad.left_x", "pad.left_y", "pad.right_x", "pad.right_y"}
 TRIGGER_TARGETS = {"pad.lt", "pad.rt"}
 AXES = STICK_TARGETS | TRIGGER_TARGETS
+
+# Signals that describe a *deviation from a neutral pose* rather than a magnitude.
+# Only these can meaningfully be auto-centred: centring a trigger or a speed would
+# subtract the very thing you are trying to express.
+CENTRED_SOURCES = {
+    "body.lean.x", "body.lean.z", "body.lean.y",
+    "body.stance",
+    "hand.L.pos.x", "hand.L.pos.y", "hand.R.pos.x", "hand.R.pos.y",
+    "hand.L.aim.yaw", "hand.L.aim.pitch", "hand.R.aim.yaw", "hand.R.aim.pitch",
+    "hand.L.roll", "hand.R.roll",
+    "prop.wheel.angle",
+    "prop.sword.L.angle", "prop.sword.R.angle",
+    "prop.gun.L.yaw", "prop.gun.R.yaw", "prop.gun.L.pitch", "prop.gun.R.pitch",
+}
 BUTTONS = {
     "pad.a", "pad.b", "pad.x", "pad.y",
     "pad.lb", "pad.rb", "pad.ls", "pad.rs",
@@ -135,6 +150,17 @@ class AxisMap:
     hi: float = 1.0
     response_ms: float = 0.0
     gate: str = ""  # optional: axis only updates while true, else returns to 0
+    center: bool | None = None  # None = decide from target+source
+
+    def centered(self) -> bool:
+        """Should this axis be measured relative to the player's neutral pose?
+
+        Sticks fed by a pose signal: yes, always. Triggers and magnitudes: never.
+        An explicit `center: true|false` in the profile overrides the guess.
+        """
+        if self.center is not None:
+            return self.center
+        return self.target in STICK_TARGETS and self.source in CENTRED_SOURCES
 
     @property
     def is_trigger(self) -> bool:
@@ -204,6 +230,7 @@ class Profile:
                 hi=hi,
                 response_ms=float(d.get("response_ms", 0.0)),
                 gate=str(d.get("gate", "")),
+                center=(None if d.get("center") is None else bool(d["center"])),
             )
 
         def parse_button(d: dict) -> ButtonMap:
@@ -297,6 +324,8 @@ class Profile:
                 d["response_ms"] = a.response_ms
             if a.gate:
                 d["gate"] = a.gate
+            if a.center is not None:
+                d["center"] = a.center
             return d
 
         def button_dict(b: ButtonMap) -> dict:
@@ -425,6 +454,18 @@ class MappingRuntime:
         self._latched: set[str] = set()
         self._signals: dict[str, float] = {}
         self._gate_cache: dict[str, CompiledExpr] = {}
+        # Auto-centering: the fix for "the camera rotates on its own". See centering.py.
+        self.centering = CenteringBank(capture_seconds=1.5, hz=tick_hz)
+
+    @property
+    def centering_active(self) -> bool:
+        return self.centering.capturing(self._t)
+
+    def recenter(self) -> None:
+        """Start a fresh neutral capture (startup, profile change, or the UI button)."""
+        self.centering.reset_all()
+        self.centering.begin_capture(self._t)
+        self._axis_state.clear()
 
     # ---------------------------------------------------------------- internals
 
@@ -464,6 +505,13 @@ class MappingRuntime:
             self._axis_state[amap.target] = 0.0
             return
         raw = self._signals.get(amap.source, 0.0)
+
+        if amap.centered():
+            # Measured against the player's own neutral pose. Until that has been
+            # captured this reports zero, so a biased signal cannot spin a camera while
+            # the estimator is still warming up.
+            raw = self.centering.feed(amap.target, raw, self._t)
+
         target = self._target_for(amap, raw)
         if amap.response_ms > 0:
             alpha = 1.0 - pow(2.718281828, -self.dt / (amap.response_ms / 1000.0))

@@ -1,0 +1,132 @@
+# Desk / seated profile -- works with a webcam on a monitor and no legs in frame.
+#
+# This is the profile to start with if you are sitting at a desk. It uses only signals
+# that survive a close camera: torso lean, hand position, and grip. Nothing here needs
+# the ankles, and nothing here is fed a raw depth estimate.
+#
+# Every stick axis is auto-centred, so whatever pose you are sitting in becomes zero.
+name: Desk (seated)
+description: >-
+  Seated, upper-body only. Lean to strafe, lean in/out to walk, point with your right
+  hand to look around. No legs required.
+
+backend: vigem
+hotkey_panic: f10
+
+axes:
+  # --- movement: left stick
+  # Strafe from shoulder-over-hip lean. Stable, and centred on your sitting posture.
+  - target: pad.left_x
+    from: body.lean.x
+    deadzone: 0.18
+    curve: 1.2
+    response_ms: 90
+
+  # Forward/back from leaning in and out. Depth is noisy, so it gets a wide deadzone and
+  # a slow response: it reads intent, not twitches.
+  - target: pad.left_y
+    from: body.lean.z
+    deadzone: 0.30
+    curve: 1.0
+    response_ms: 220
+    invert_source: true
+
+  # --- looking around: right stick, from hand position relative to your torso
+  # NOT from raw hand direction: that reads whichever way your fingers happen to point
+  # and holds the stick over permanently. Position relative to the body is stable.
+  - target: pad.right_x
+    from: hand.R.pos.x
+    deadzone: 0.15
+    curve: 1.3
+    response_ms: 120
+
+  - target: pad.right_y
+    from: hand.R.pos.y
+    deadzone: 0.20
+    curve: 1.3
+    response_ms: 120
+    invert_source: true
+
+  # --- walk pace from torso bob when you rock, grip as a brake otherwise
+  - target: pad.rt
+    from: body.speed
+    deadzone: 0.10
+    curve: 1.1
+
+  - target: pad.lt
+    from: hand.L.grip
+    deadzone: 0.15
+
+buttons:
+  - target: pad.a
+    from: body.jump
+    when: "> 0.55"
+    hold_ms: 80
+    cooldown_ms: 350
+
+  - target: pad.b
+    from: body.crouch
+    when: "> 0.55"
+    hold_ms: 80
+    cooldown_ms: 350
+
+  - target: pad.x
+    from: hand.R.pinch
+    when: "> 0.6"
+    hold_ms: 70
+    cooldown_ms: 500
+
+  - target: pad.y
+    from: hand.L.pinch
+    when: "> 0.6"
+    hold_ms: 70
+    cooldown_ms: 500
+
+  # Melee: a deliberate right-hand throw. Long cooldown, so it never fires by accident.
+  - target: pad.rb
+    from: motion.punch.R
+    when: "motion.punch.R > 0.72"
+    hold_ms: 60
+    cooldown_ms: 700
+
+  - target: pad.lb
+    from: hand.R.grip
+    when: "hand.R.grip > 0.70"
+    latch: true
+
+modes:
+  # Two hands up and gripping = driving. Steering comes from the wheel prop, which
+  # records a reference frame when you grab it, so you can hold the wheel at any angle.
+  - name: drive
+    enter: "prop.wheel.engaged > 0.5"
+    exit: "prop.wheel.engaged < 0.5"
+    priority: 30
+    axes:
+      - target: pad.left_x
+        from: prop.wheel.angle
+        deadzone: 0.04
+        curve: 1.0
+        response_ms: 20
+      - target: pad.rt
+        from: hand.R.grip
+        deadzone: 0.1
+      - target: pad.lt
+        from: hand.L.grip
+        deadzone: 0.1
+
+  # Finger-gun = aim. The right stick comes from hand position, not finger direction,
+  # so aiming does not require holding your index finger at a precise angle.
+  - name: aim
+    enter: "hand.R.is_gun > 0.5"
+    exit: "hand.R.is_gun < 0.5"
+    priority: 40
+    buttons:
+      - target: pad.rt
+        from: hand.R.trigger
+        when: "hand.R.trigger > 0.5"
+        hold_ms: 40
+        cooldown_ms: 130
+      - target: pad.rs
+        from: hand.R.is_gun
+        when: "hand.R.is_gun > 0.5"
+        latch: true

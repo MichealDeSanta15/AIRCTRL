@@ -13,8 +13,8 @@ backend: vigem
 hotkey_panic: f10
 
 axes:
-  # Walk / run forward. body.speed comes from step cadence, so the pace of your
-  # steps is literally the pace of James.
+  # Walk / run forward. body.speed comes from step cadence when the camera can see your
+  # feet, and from torso bob when it cannot — so this works standing or seated.
   - target: pad.left_y
     from: body.speed
     deadzone: 0.05
@@ -29,12 +29,17 @@ axes:
     curve: 1.0
     response_ms: 90
 
-  # Camera look on the right stick from head/torso rotation.
+  # Camera. Driven by hand position relative to the torso, NOT by body.lean.z.
+  #
+  # lean.z is MediaPipe's depth estimate, which is the noisiest component it produces
+  # and carries a constant bias. Mapped to a camera axis it made the camera rotate on
+  # its own, permanently. Hand position is stable and its neutral point is wherever
+  # your hand rests.
   - target: pad.right_x
-    from: body.lean.z
-    deadzone: 0.22
-    curve: 1.0
-    response_ms: 180
+    from: hand.R.pos.x
+    deadzone: 0.15
+    curve: 1.3
+    response_ms: 140
 
 buttons:
   # Melee: a committed right-hand swing.

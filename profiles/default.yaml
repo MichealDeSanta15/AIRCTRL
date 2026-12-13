@@ -18,19 +18,21 @@ axes:
 
   - target: pad.left_y
     from: body.lean.z
-    deadzone: 0.10
+    deadzone: 0.20
 
+  # Hand position, not finger direction: absolute direction holds the stick over.
   - target: pad.right_x
-    from: hand.R.aim.yaw
-    deadzone: 0.08
-    curve: 1.2
+    from: hand.R.pos.x
+    deadzone: 0.12
+    curve: 1.3
 
   - target: pad.right_y
-    from: hand.R.aim.pitch
-    deadzone: 0.08
-    curve: 1.2
+    from: hand.R.pos.y
+    deadzone: 0.14
+    curve: 1.3
+    invert_source: true
 
-  # Cadence → analog throttle. Feel your own footstep rate as a trigger pull.
+  # Cadence → analog throttle. Works from footfall or torso bob.
   - target: pad.rt
     from: body.speed
     deadzone: 0.05
@@ -94,13 +96,14 @@ modes:
     priority: 40
     axes:
       - target: pad.right_x
-        from: hand.R.aim.yaw
-        deadzone: 0.05
+        from: hand.R.pos.x
+        deadzone: 0.10
         curve: 1.3
       - target: pad.right_y
-        from: hand.R.aim.pitch
-        deadzone: 0.05
+        from: hand.R.pos.y
+        deadzone: 0.12
         curve: 1.3
+        invert_source: true
     buttons:
       - target: pad.rt
         from: prop.gun.R.fired

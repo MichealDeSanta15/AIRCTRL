@@ -190,6 +190,50 @@ class StepDetector:
         return len(self.events) / min(window, max(span, 0.25))
 
 
+class Oscillator:
+    """Counts cycles of a roughly periodic signal using a rolling median + hysteresis.
+
+    This is what makes locomotion work *without legs*. The torso bobs about once per step
+    whether you run in place or sit and bounce, so measuring that gives an analog speed
+    to people whose ankles the camera cannot see — which, sitting at a desk, is everyone.
+
+    Amplitude-based rather than FFT-based on purpose: it has to respond within one step,
+    not within a two-second analysis window.
+    """
+
+    __slots__ = ("_buf", "_state", "band", "events", "history")
+
+    def __init__(self, band: float = 0.10, history: int = 90):
+        self.band = band
+        self.history = history
+        self.events: deque[float] = deque(maxlen=64)
+        self._state = 0
+        self._buf: deque[float] = deque(maxlen=history)
+
+    def update(self, value: float, ts: float) -> bool:
+        self._buf.append(value)
+        ordered = sorted(self._buf)
+        median = ordered[len(ordered) // 2]
+        dev = value - median
+
+        fired = False
+        if self._state <= 0 and dev > self.band:
+            self._state = 1
+            self.events.append(ts)
+            fired = True
+        elif self._state >= 0 and dev < -self.band:
+            self._state = -1
+        return fired
+
+    def rate(self, ts: float, window: float = 2.0) -> float:
+        while self.events and ts - self.events[0] > window:
+            self.events.popleft()
+        if len(self.events) < 2:
+            return 0.0
+        span = max(self.events[-1] - self.events[0], ts - self.events[0], 0.25)
+        return len(self.events) / min(window, max(span, 0.25))
+
+
 class _Ema1:
     __slots__ = ("a", "v")
 
@@ -219,6 +263,10 @@ class FeatureBuilder:
         self._sh_norm_base = _Ema1(0.05)
         self._step_l = StepDetector()
         self._step_r = StepDetector()
+        # Band is in shoulder-width units. Tuned so a ~2 cm torso bob registers (a real
+        # seated rock, or running in place at desk distance) while MediaPipe's hip
+        # jitter, roughly 3 mm, does not.
+        self._bob = Oscillator(band=0.035, history=90)
         self._cadence = _Ema1(0.15)
         self._hip_rise_prev: float | None = None
         self._hip_rise_vel = 0.0
@@ -268,8 +316,38 @@ class FeatureBuilder:
             det.update(h, fs.ts)
             f[f"body.{side}.foot_height"] = h
 
-        cadence = self._step_l.rate(fs.ts) + self._step_r.rate(fs.ts)
+        step_cadence = self._step_l.rate(fs.ts) + self._step_r.rate(fs.ts)
+
+        # Torso bob: works with no legs in frame at all. Sat at a desk, "running in
+        # place" is not visible to the camera, so requiring ankles means walking can
+        # never work. Bob is hip height in image space, normalised by apparent shoulder
+        # width so it survives a change of distance. The Oscillator subtracts its own
+        # rolling median internally.
+        bob_raw = (float(p[L_HIP][1]) + float(p[R_HIP][1])) * 0.5
+        self._bob.update(bob_raw / sh_norm, fs.ts)
+        bob_cadence = self._bob.rate(fs.ts)
+
+        legs_visible = fs.visible(L_ANKLE) and fs.visible(R_ANKLE) and fs.visible(L_KNEE)
+        f["body.legs"] = 1.0 if legs_visible else 0.0
+
+        # Prefer real footfalls when the camera can see the feet; otherwise fall back to
+        # the torso bob so locomotion still works seated.
+        cadence = step_cadence if legs_visible else bob_cadence
+        f["body.step_cadence"] = step_cadence
+        f["body.bob_cadence"] = bob_cadence
         f["body.cadence"] = clamp(self._cadence(cadence), 0.0, 8.0)
+
+        # Hand position relative to the torso, in shoulder widths.
+        #
+        # This is the signal to use for "point where to look": unlike raw hand direction
+        # it is not affected by which way your fingers happen to point, it is stable,
+        # and it needs no legs. Its neutral point is wherever your hand rests.
+        for side, wrist_idx in (("L", L_WRIST), ("R", R_WRIST)):
+            if fs.visible(wrist_idx):
+                off = w[wrist_idx] - sh_mid
+                f[f"hand.{side}.pos.x"] = clamp(float(off[0]) / shoulder_w, -1.5, 1.5)
+                f[f"hand.{side}.pos.y"] = clamp(float(off[1]) / shoulder_w, -1.5, 1.5)
+            f[f"hand.{side}.visible"] = 1.0 if fs.visible(wrist_idx) else 0.0
 
         ankle_span = _norm(_v(w[L_ANKLE], w[R_ANKLE]))
         f["body.stance"] = clamp(ankle_span / shoulder_w - 1.0, -1.0, 2.0)

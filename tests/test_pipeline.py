@@ -253,19 +253,116 @@ def test_trigger_axis_is_unipolar():
 
 
 def test_lean_full_drives_stick():
-    """End-to-end: a strong lean must move the mapped stick axis."""
-    prof = Profile.load(PROFILES / "default.yaml")
+    """End-to-end: after the neutral pose is learned, a strong lean moves the stick.
+
+    Note the two phases. The first ~1.5 s defines the neutral pose, during which the
+    axis deliberately outputs zero. Leaning during that window would define the lean
+    itself as neutral — which is correct behaviour, not a bug: whatever you are doing
+    when capture runs becomes "zero".
+    """
+    prof = Profile.load(PROFILES / "desk.yaml")
     rt = MappingRuntime(prof, 60)
     bus = SignalBus()
     eng = SignalEngine(bus)
     fb = FeatureBuilder()
-    pad = None
-    for i in range(40):
-        fs = frame(lean=1.0, open_hands=True, ts=i / 30)
-        sig = eng.update(fs, fb.build(fs)).snapshot()
-        pad = rt.tick(sig, 1 / 30)
-    assert pad is not None
-    assert pad.left_x > 0.3, f"lean should drive left_x, got {pad.left_x}"
+
+    # Phase 1: stand neutral so the axis learns where zero is.
+    for i in range(150):  # 2.5 s at 60 Hz
+        fs = frame(lean=0.0, open_hands=True, ts=i / 60)
+        pad = rt.tick(eng.update(fs, fb.build(fs)).snapshot(), 1 / 60)
+    assert pad.left_x == 0.0, "a neutral pose must produce a centred stick"
+
+    # Phase 2: lean hard. The synthetic pose is deliberately sub-maximal (a real body
+    # produces a larger shoulder-over-hip offset), so this asserts "clearly moved and in
+    # the right direction" rather than a specific magnitude.
+    for i in range(150, 400):
+        fs = frame(lean=1.0, open_hands=True, ts=i / 60)
+        pad = rt.tick(eng.update(fs, fb.build(fs)).snapshot(), 1 / 60)
+    assert pad.left_x > 0.25, f"lean should drive left_x, got {pad.left_x}"
+
+    # Direction check: leaning the other way must reverse it.
+    for i in range(400, 650):
+        fs = frame(lean=-1.0, open_hands=True, ts=i / 60)
+        pad = rt.tick(eng.update(fs, fb.build(fs)).snapshot(), 1 / 60)
+    assert pad.left_x < -0.25, f"opposite lean should reverse the axis, got {pad.left_x}"
+
+
+def test_axis_is_dead_until_neutral_is_learned():
+    """Guards against the original bug: a biased signal must not move a stick while the
+    neutral estimate is still warming up, or a camera spins on startup."""
+    prof = Profile.from_dict({
+        "name": "t",
+        "axes": [{"target": "pad.right_x", "from": "body.lean.z"}],
+    }).compile()
+    rt = MappingRuntime(prof, 60)
+    for _ in range(30):  # 0.5 s: well inside the capture window
+        pad = rt.tick({"body.lean.z": 0.4}, 1 / 60)
+        assert pad.right_x == 0.0, "a biased signal moved an axis before capture finished"
+
+
+def test_biased_source_is_cancelled_after_capture():
+    """The specific Silent Hill bug: depth bias spun the camera permanently."""
+    prof = Profile.from_dict({
+        "name": "t",
+        "axes": [{"target": "pad.right_x", "from": "body.lean.z"}],
+    }).compile()
+    rt = MappingRuntime(prof, 60)
+    for _ in range(180):  # 3 s of a *constant biased* signal
+        pad = rt.tick({"body.lean.z": 0.35}, 1 / 60)
+    assert abs(pad.right_x) < 0.02, f"constant bias should cancel out, got {pad.right_x}"
+
+    # And a real change from that biased rest must still register.
+    for _ in range(60):
+        pad = rt.tick({"body.lean.z": 0.75}, 1 / 60)
+    assert pad.right_x > 0.3, f"a real deviation should still move the axis, got {pad.right_x}"
+
+
+def test_unipolar_signals_are_never_centred():
+    """Centring a speed or a trigger would subtract the very thing being expressed."""
+    prof = Profile.from_dict({
+        "name": "t",
+        "axes": [
+            {"target": "pad.lt", "from": "body.speed"},
+            {"target": "pad.rt", "from": "hand.R.grip"},
+        ],
+    }).compile()
+    rt = MappingRuntime(prof, 60)
+    assert not prof.axes[0].centered()
+    assert not prof.axes[1].centered()
+    for _ in range(180):
+        pad = rt.tick({"body.speed": 0.8, "hand.R.grip": 0.9}, 1 / 60)
+    assert pad.lt > 0.7, f"speed must not be centred away, got {pad.lt}"
+    assert pad.rt > 0.8, f"grip must not be centred away, got {pad.rt}"
+
+
+def test_recenter_clears_the_learned_neutral():
+    prof = Profile.from_dict({
+        "name": "t",
+        "axes": [{"target": "pad.left_x", "from": "body.lean.x"}],
+    }).compile()
+    rt = MappingRuntime(prof, 60)
+    for _ in range(180):
+        rt.tick({"body.lean.x": 0.3}, 1 / 60)
+    assert rt.centering.neutralizer("pad.left_x").neutral == pytest.approx(0.3, abs=0.06)
+
+    rt.recenter()
+    # During the new capture the axis is dead again, not passing the old neutral through.
+    pad = rt.tick({"body.lean.x": 0.3}, 1 / 60)
+    assert pad.left_x == 0.0
+    assert rt.centering_active
+
+
+def test_centre_can_be_overridden_per_axis():
+    """A profile must be able to say "no, this one really is absolute"."""
+    prof = Profile.from_dict({
+        "name": "t",
+        "axes": [{"target": "pad.left_x", "from": "body.lean.x", "center": False}],
+    }).compile()
+    assert not prof.axes[0].centered()
+    rt = MappingRuntime(prof, 60)
+    for _ in range(30):
+        pad = rt.tick({"body.lean.x": 0.5}, 1 / 60)
+    assert pad.left_x > 0.3, "an explicitly uncentred axis should pass values through"
 
 
 def test_wheel_engaged_and_turns():

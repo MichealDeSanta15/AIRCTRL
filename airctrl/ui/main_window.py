@@ -133,6 +133,9 @@ class DashboardTab(QWidget):
         self.lbl_backend = self._stat(sg, 1, 0, "backend")
         self.lbl_modes = self._stat(sg, 1, 2, "modes")
         self.lbl_state = self._stat(sg, 1, 4, "state")
+        self.lbl_neutral = self._stat(sg, 2, 0, "neutral")
+        self.lbl_legs = self._stat(sg, 2, 2, "legs")
+        self.lbl_input = self._stat(sg, 2, 4, "input source")
         lv.addWidget(stats)
 
         split.addWidget(left)
@@ -208,6 +211,28 @@ class DashboardTab(QWidget):
         self.lbl_backend.setText(snap.backend)
         self.lbl_modes.setText(", ".join(sorted(snap.active_modes)) or "—")
         self.lbl_state.setText("RUNNING" if snap.running else "STOPPED")
+
+        # Centering state. Without this the app silently subtracts a number the user
+        # cannot see, and "why is it different now" becomes unanswerable.
+        if snap.centering:
+            self.lbl_neutral.setText("learning…")
+            self.lbl_neutral.setStyleSheet("color:#e0b45c;")
+        elif snap.neutral:
+            worst = max(snap.neutral.values(), key=abs)
+            self.lbl_neutral.setText(f"{worst:+.2f} max")
+            self.lbl_neutral.setStyleSheet("color:#7ee0a0;")
+        else:
+            self.lbl_neutral.setText("—")
+            self.lbl_neutral.setStyleSheet("")
+
+        if snap.legs_visible:
+            self.lbl_legs.setText("visible")
+            self.lbl_legs.setStyleSheet("color:#7ee0a0;")
+            self.lbl_input.setText("footfalls")
+        else:
+            self.lbl_legs.setText("out of frame")
+            self.lbl_legs.setStyleSheet("color:#e0b45c;")
+            self.lbl_input.setText("torso bob")
 
 
 class CalibrationTab(QWidget):
@@ -625,6 +650,15 @@ class MainWindow(QWidget):
         self.btn_overlay.clicked.connect(self.toggle_overlay)
         hl.addWidget(self.btn_overlay)
 
+        self.btn_recenter = QPushButton("Recenter")
+        self.btn_recenter.setFixedWidth(84)
+        self.btn_recenter.setToolTip(
+            "Stand in your neutral pose and press this so the app learns where 'zero' is\n"
+            "for you. F7."
+        )
+        self.btn_recenter.clicked.connect(self.recenter)
+        hl.addWidget(self.btn_recenter)
+
         root.addWidget(header)
 
         # ---------------- tabs
@@ -672,6 +706,11 @@ class MainWindow(QWidget):
     def flash(self, message: str) -> None:
         self.status.setText(message)
         QTimer.singleShot(4000, lambda: self.status.setText("ready"))
+
+    def recenter(self) -> None:
+        """Learn the neutral pose from the next ~1.5 seconds."""
+        self.engine.recenter()
+        self.flash("learning your neutral pose — stand still for a moment")
 
     def toggle_overlay(self) -> None:
         self.overlay_requested = self.btn_overlay.isChecked()

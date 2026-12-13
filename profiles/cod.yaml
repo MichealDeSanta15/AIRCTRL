@@ -15,7 +15,8 @@ backend: vigem
 hotkey_panic: f10
 
 axes:
-  # Movement
+  # Movement. Every stick axis here is auto-centred, so your natural posture becomes
+  # zero instead of a permanent lean on the stick.
   - target: pad.left_x
     from: body.lean.x
     deadzone: 0.12
@@ -24,11 +25,12 @@ axes:
 
   - target: pad.left_y
     from: body.lean.z
-    deadzone: 0.14
+    deadzone: 0.22
     curve: 1.0
-    response_ms: 45
+    response_ms: 160
 
-  # Sprint from step cadence — analog, so a slow jog is a walk.
+  # Sprint from step cadence — analog, so a slow jog is a walk. Falls back to torso bob
+  # when the camera cannot see your feet, which is the usual case at a desk.
   - target: pad.lt
     from: body.speed
     deadzone: 0.10
@@ -73,20 +75,25 @@ modes:
     exit: "hand.R.is_gun < 0.5"
     priority: 50
     axes:
-      # Aim: yaw/pitch from index-finger direction. Low curve for precision.
+      # Aim from hand position relative to the torso, not from finger direction.
+      #
+      # Raw index-finger direction is an absolute measurement: it holds the stick over
+      # whenever your finger is not pointing exactly forward, which is most of the time.
+      # Hand position is centred on your resting hand and is far steadier.
       - target: pad.right_x
-        from: hand.R.aim.yaw
-        deadzone: 0.05
-        curve: 1.35
-        response_ms: 35
+        from: hand.R.pos.x
+        deadzone: 0.10
+        curve: 1.4
+        response_ms: 45
         clamp: [-1, 1]
 
       - target: pad.right_y
-        from: hand.R.aim.pitch
-        deadzone: 0.05
-        curve: 1.35
-        response_ms: 35
+        from: hand.R.pos.y
+        deadzone: 0.12
+        curve: 1.4
+        response_ms: 45
         clamp: [-1, 1]
+        invert_source: true
 
       # Strafe while aiming: tighter, slower, no deadzone hunt.
       - target: pad.left_x
