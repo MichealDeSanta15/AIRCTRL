@@ -14,6 +14,7 @@ Steps:
 """
 from __future__ import annotations
 
+import contextlib
 import time
 
 import cv2
@@ -429,6 +430,17 @@ class Wizard(QWidget):
             self._update_nav()
 
     def finish(self) -> None:
+        # Apply the recommended profile, not just recommend it. Ending the wizard on a
+        # profile that cannot work at the user's camera distance is how "it doesn't work
+        # at all" happens.
+        with contextlib.suppress(Exception):
+            from ..mapping import Profile
+            from ..paths import profiles_dir
+
+            path = profiles_dir() / f"{self.recommended}.yaml"
+            if path.exists() and self.engine.profile.name != Profile.load(path).name:
+                self.engine.set_profile(Profile.load(path))
+
         if self.apply_cal.isChecked():
             suggestions = self.engine.auto.suggest()
             if suggestions:
