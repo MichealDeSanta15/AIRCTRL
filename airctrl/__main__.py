@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import sys
 import time
+import traceback
 
 from .paths import data_dir, find_root, models_dir, profiles_dir
 
@@ -166,6 +167,7 @@ def _check() -> int:
         print("[ok]   pose + hand landmarkers constructed")
     except Exception as exc:
         print(f"[fail] tracker failed to initialise: {exc}")
+        traceback.print_exc()
         ok = False
 
     try:

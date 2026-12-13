@@ -184,7 +184,36 @@ def test_tracker_fires_once_per_performance(tmp_path: Path):
     assert high_frames >= 2, "the pulse is too short for a 60 Hz mapper to observe"
 
 
-def test_gesture_pulse_outlasts_a_60hz_mapper(tmp_path: Path):
+def test_gesture_window_is_measured_in_time_not_frames(tmp_path: Path):
+    """The mapping loop pushes frames at 60 Hz, not the 30 Hz the tracker assumed.
+
+    A count-based window therefore held only half the intended duration, and a gesture
+    was matched against a truncated slice of itself — which reads as "custom gestures
+    are flaky" rather than as a bug. The window must prune by timestamp.
+    """
+    lib = GestureLibrary(tmp_path / "g.json")
+    tracker = GestureTracker(lib, window=1.2)
+
+    # Push 2 seconds of frames at 60 Hz.
+    t = 0.0
+    for _ in range(120):
+        tracker.update(np.zeros(137, dtype=np.float32), t)
+        t += 1 / 60
+
+    span = tracker._frames[-1][0] - tracker._frames[0][0]
+    assert 1.1 <= span <= 1.3, f"window should hold ~1.2 s of frames, held {span:.2f} s"
+
+
+def test_gesture_window_is_stable_across_frame_rates(tmp_path: Path):
+    lib = GestureLibrary(tmp_path / "g.json")
+    for hz in (15, 30, 60, 90):
+        tracker = GestureTracker(lib, window=1.0)
+        t = 0.0
+        for _ in range(hz * 3):  # three seconds at this rate
+            tracker.update(np.zeros(137, dtype=np.float32), t)
+            t += 1 / hz
+        span = tracker._frames[-1][0] - tracker._frames[0][0]
+        assert 0.9 <= span <= 1.1, f"at {hz} Hz the window held {span:.2f} s"
     """The mapping thread ticks at 60 Hz and buttons trigger on edges, so the pulse has
     to span more than one mapper frame even though tracking runs at 30 Hz."""
     lib = GestureLibrary(tmp_path / "g.json")

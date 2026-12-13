@@ -265,8 +265,12 @@ class GestureTracker:
         pulse: float = 0.12,
     ):
         self.lib = library
+        # `window` is in SECONDS and enforced against timestamps. An earlier version
+        # sized a deque by `window * hz`, which silently produced a half-length window
+        # when the mapper pushed at 60 Hz instead of the assumed 30 — custom gestures
+        # then matched against a truncated slice of themselves.
         self.window = window
-        self.maxlen = max(4, int(window * hz))
+        self.hz = hz  # kept for callers that still pass it; not used for sizing
         self.pulse = pulse
         self._frames: list[tuple[float, np.ndarray]] = []
         self._hold_until: dict[str, float] = {}
@@ -276,9 +280,21 @@ class GestureTracker:
         self._disarmed: set[str] = set()
         self.scores: dict[str, float] = {}
 
+    def _prune(self, ts: float) -> None:
+        cutoff = ts - self.window
+        keep = 0
+        for i, (t, _) in enumerate(self._frames):
+            if t >= cutoff:
+                keep = i
+                break
+        else:
+            keep = len(self._frames)
+        if keep:
+            del self._frames[:keep]
+
     def update(self, vec: np.ndarray, ts: float) -> dict[str, float]:
         self._frames.append((ts, vec))
-        del self._frames[:-self.maxlen]
+        self._prune(ts)
         self.lib.push(vec)
 
         seq = np.stack([f for _, f in self._frames]) if len(self._frames) >= 4 else None
