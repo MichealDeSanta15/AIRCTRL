@@ -51,11 +51,17 @@ try {
 
     $text | ForEach-Object { Write-Host "    $_" }
 
-    $bad = $text | Where-Object { $_ -like "*[fail]*" }
+    # Note: use -match with escaped brackets. In -like patterns, "[fail]" is a character
+    # class (matches any line containing f, a, i or l), which silently turns this check
+    # into "did the output contain any letters".
+    $bad = $text | Where-Object { $_ -match "\[fail\]" }
     if ($bad) {
         Write-Host "FAIL: self-check reported failures" -ForegroundColor Red
+        $bad | ForEach-Object { Write-Host "    $_" }
         $failures++
-    } elseif ($text -notmatch "All checks passed") {
+    } elseif (($text -join "`n") -notmatch "All checks passed") {
+        # Note the -join: -notmatch on an array returns the elements that do NOT match,
+        # and a non-empty array is always truthy, so the plain form fails unconditionally.
         Write-Host "FAIL: self-check did not report success (exit $($proc.ExitCode))" -ForegroundColor Red
         $failures++
     } else {
@@ -95,7 +101,12 @@ try {
         $failures++
     } else {
         Write-Host "PASS: still running after $GuiSeconds s" -ForegroundColor Green
-        $gui.Kill()
+        # A one-file Nuitka exe is a bootstrapper that spawns the real process, so
+        # $gui.Kill() would leave the app running (and holding inherited handles open,
+        # which hangs any pipeline reading our output). Kill the whole tree.
+        & taskkill /PID $gui.Id /T /F 2>&1 | Out-Null
+        Start-Sleep -Seconds 1
+        Get-Process -Name "AIRCTRL" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
     }
 
     # vgamepad's VBus.__del__ raises during interpreter shutdown; harmless.
