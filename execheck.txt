@@ -1,5 +1,15 @@
+[info] root: Z:\Airctrl\build\main.dist
 [ok]   model pose_landmarker_lite.task (5.8 MB)
 [ok]   model hand_landmarker.task (7.8 MB)
 [ok]   mediapipe 1.4.0
-[warn] vigem check failed: Could not find module 'Z:\Airctrl\build\MAIN~1.DIS\vgamepad\win\vigem\client\x64\ViGEmClient.dll' (or one of its dependencies). Try using the full path with constructor syntax.
+[fail] tracker failed to initialise: [WinError 2] The system cannot find the file specified: 'Z:\\Airctrl\\build\\MAIN~1.DIS\\mediapipe\\tasks\\c'
+[ok]   vigem: virtual Xbox 360 pad ready
+[ok]   xinput readback: pad visible
+[ok]   sendinput fallback available
 [ok]   cameras: 0 (640x480), 1 (640x480)
+[ok]   profile cod.yaml
+[ok]   profile default.yaml
+[ok]   profile silenthill2.yaml
+[ok]   profile tekken8.yaml
+
+Some checks FAILED — see above.

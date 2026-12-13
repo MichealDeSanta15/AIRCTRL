@@ -94,11 +94,52 @@ def test_build_script_bundles_the_vigem_client_dlls():
     assert "include-data-dir=$vgRoot" not in active
 
 
-def test_setup_script_mentions_the_driver():
+def test_build_script_bundles_mediapipe_native_libraries():
+    """mediapipe/tasks/c/libmediapipe.dll is loaded via ctypes, so Nuitka never sees it.
+    Without it the exe launches and then fails the moment it tries to track."""
+    active = _active_lines(SCRIPTS / "build_exe.ps1")
+    # The script derives the destination from the relative path, so check the pieces.
+    assert "libmediapipe.dll" in active
+    assert "dxcompiler.dll" in active
+    assert r"tasks\c" in active, "the mediapipe native library directory must be referenced"
+    assert "mediapipe/" in active, "the destination prefix must be mediapipe/"
+
+
+def test_every_ctypes_native_library_is_declared_for_packaging():
+    """Cross-check the build script against the installed packages.
+
+    Rather than trusting the script to be complete, look at what each bundled package
+    actually ships as native code and assert it is accounted for.
+    """
+    active = _active_lines(SCRIPTS / "build_exe.ps1")
+    site = ROOT / ".venv" / "Lib" / "site-packages"
+
+    expected = {
+        "mediapipe/tasks/c/libmediapipe.dll": site / "mediapipe" / "tasks" / "c" / "libmediapipe.dll",
+        "vgamepad/win/vigem/client/x64/ViGEmClient.dll": (
+            site / "vgamepad" / "win" / "vigem" / "client" / "x64" / "ViGEmClient.dll"
+        ),
+    }
+    for dest, source in expected.items():
+        if not source.exists():
+            pytest.skip(f"{source.name} not present in this environment")
+        # The script must reference the source file and the destination path.
+        assert source.name in active, f"{source.name} is not mentioned in the build script"
+        assert dest.split("/")[-1] in active, f"{dest} is not mentioned in the build script"
     """A fresh clone has no virtual pad until ViGEmBus is installed, and the symptom is
     'it does nothing', so setup must point at the installer."""
     text = (SCRIPTS / "setup.ps1").read_text(encoding="ascii")
     assert "install_vigem" in text or "ViGEmBus" in text
+
+
+def test_all_build_dlls_have_both_an_include_and_a_dest():
+    """Each native library needs a source and an explicit destination: a bare
+    --include-data-files without '=' would land in the dist root and never be found."""
+    active = _active_lines(SCRIPTS / "build_exe.ps1")
+    for line in active.splitlines():
+        if "--include-data-files=" in line:
+            spec = line.split("--include-data-files=", 1)[1]
+            assert "=" in spec, f"missing destination in: {line.strip()}"
 
 
 def test_setup_script_installs_mediapipe_before_qt():

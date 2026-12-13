@@ -116,3 +116,16 @@ Two packaging details that will bite anyone modifying this:
 2. **Resource paths go through `airctrl/paths.py`, not `__file__`.** In a frozen build
    `__file__` points into a temporary extraction directory, so `profiles/` and
    `assets/` are located by searching next to the executable first.
+3. **`vgamepad`'s `ViGEmClient.dll` must be added with `--include-data-files`, not
+   `--include-data-dir`.** Nuitka silently skips `.dll` files inside data *directories*
+   ("WARNING: No data files in directory"), and it never finds them by scanning either,
+   because `ctypes` loads them at runtime so nothing links against them. Get this wrong
+   and the app runs perfectly with no controller attached.
+4. **Do not exclude matplotlib.** `mediapipe.tasks.python.vision.drawing_utils` imports
+   it at module level, so excluding it breaks all of mediapipe.
+
+After building, always run the exe rather than trusting the build log:
+
+```powershell
+build\main.dist\AIRCTRL.exe --check
+```

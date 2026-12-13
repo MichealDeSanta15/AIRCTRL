@@ -35,10 +35,13 @@ try {
         & $py "scripts\fetch_models.py"
     }
 
-    # vgamepad loads ViGEmClient.dll through ctypes at runtime, so nothing links against
-    # it and Nuitka's DLL scan never sees it. It cannot go through --include-data-dir
-    # either: Nuitka deliberately skips .dll files in data *directories* ("WARNING: No
-    # data files in directory"). --include-data-files takes them explicitly.
+    # Native libraries loaded via ctypes at runtime are invisible to Nuitka twice over:
+    # its DLL scan never sees them (nothing links against them) and --include-data-dir
+    # deliberately skips .dll files ("WARNING: No data files in directory"). They have
+    # to be listed explicitly with --include-data-files.
+    #
+    # Getting this wrong produces an exe that builds, launches, and then fails at the
+    # point of use: no virtual pad, or mediapipe refusing to initialise.
     $vgRoot = (& $py -c "import os, vgamepad; print(os.path.dirname(vgamepad.__file__))" 2>$null | Select-Object -Last 1)
     if ($vgRoot) { $vgRoot = $vgRoot.Trim() }
     $vgDllArgs = @()
@@ -48,6 +51,19 @@ try {
             $vgDllArgs += "--include-data-files=$dll=vgamepad/win/vigem/client/$arch/ViGEmClient.dll"
         } else {
             Write-Host "Missing ViGEmClient.dll for $arch; the virtual pad will be unavailable." -ForegroundColor Yellow
+        }
+    }
+
+    $mpRoot = (& $py -c "import os, mediapipe; print(os.path.dirname(mediapipe.__file__))" 2>$null | Select-Object -Last 1)
+    if ($mpRoot) { $mpRoot = $mpRoot.Trim() }
+    $mpDllArgs = @()
+    foreach ($rel in @("tasks\c\libmediapipe.dll", "tasks\c\dxcompiler.dll")) {
+        $dll = Join-Path $mpRoot $rel
+        $dest = "mediapipe/" + ($rel -replace '\\', '/')
+        if ($mpRoot -and (Test-Path $dll)) {
+            $mpDllArgs += "--include-data-files=$dll=$dest"
+        } else {
+            Write-Host "Missing mediapipe native library $rel; tracking will not work." -ForegroundColor Yellow
         }
     }
 
@@ -79,6 +95,7 @@ try {
         "--output-filename=AIRCTRL.exe"
     )
     $args += $vgDllArgs
+    $args += $mpDllArgs
 
     if ($OneFile) {
         $args += "--onefile"
