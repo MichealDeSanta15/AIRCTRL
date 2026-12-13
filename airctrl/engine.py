@@ -124,10 +124,8 @@ class Engine:
         # A previous stop() closed the backend, and a closed backend silently drops
         # every input. Recreate it on start so Stop → Start actually works.
         if getattr(self.backend, "_pad", None) is None and self.backend.name != "null":
-            try:
+            with contextlib.suppress(Exception):
                 self.backend.close()
-            except Exception:  # noqa: BLE001
-                pass
             self.backend = create_backend(self.cfg.backend)
         self.capture = Capture(
             self.cfg.camera_index,

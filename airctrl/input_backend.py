@@ -201,8 +201,19 @@ class SendInputBackend:
             "pad.rb": "2",
             "pad.start": "ESC",
         }
+        # Analog → digital directions. These are *keys*, not pad targets, so they need
+        # their own table: the old code added them to `wanted` and then filtered them
+        # straight back out because they weren't in `self.mapping`, which meant analog
+        # input never reached the keyboard at all.
+        self.axis_keys = {
+            "left_x+": "D", "left_x-": "A",
+            "left_y+": "W", "left_y-": "S",
+            "right_x+": "RIGHT", "right_x-": "LEFT",
+            "right_y+": "UP", "right_y-": "DOWN",
+            "lt": "X", "rt": "C",
+        }
+        self.analog_deadzone = 0.45
         self._held: set[str] = set()
-        self._axis_keys: set[str] = set()
         self._status = "SendInput ready (keyboard/mouse)"
         self._repeat = 1.0 / axis_repeat_hz
         self._next_axis = 0.0
@@ -215,31 +226,38 @@ class SendInputBackend:
         inp.ki = _KEYBDINPUT(wVk=vk, wScan=0, dwFlags=KEYEVENTF_KEYUP if up else 0, time=0, dwExtraInfo=None)
         _user32.SendInput(1, ctypes.byref(inp), ctypes.sizeof(_INPUT))
 
-    def send(self, pad: VirtualPad) -> None:
-        wanted: set[str] = set(pad.buttons)
-        # Analog → digital: sticks become WASD when past half deflection.
-        for axis, neg, pos in (
-            (pad.left_x, "A", "D"),
-            (pad.left_y, "S", "W"),
-            (pad.right_x, "LEFT", "RIGHT"),
-        ):
-            if abs(axis) > 0.45:
-                wanted.add(pos if axis > 0 else neg)
-        if pad.lt > 0.5:
-            wanted.add("X")
-        if pad.rt > 0.5:
-            wanted.add("C")
+    def _keycodes(self, pad: VirtualPad) -> set[int]:
+        """Resolve a pad state to the set of virtual key codes that should be down."""
+        codes: set[int] = set()
+        for target in pad.buttons:
+            name = self.mapping.get(target)
+            if name and name.upper() in VK_CODES:
+                codes.add(VK_CODES[name.upper()])
 
-        mapped = {k for k in wanted if k in self.mapping}
-        for target in mapped - self._held:
-            vk = VK_CODES.get(self.mapping[target].upper())
-            if vk:
-                self._key(vk, False)
-        for target in self._held - mapped:
-            vk = VK_CODES.get(self.mapping[target].upper())
-            if vk:
-                self._key(vk, True)
-        self._held = mapped
+        dz = self.analog_deadzone
+        for name, value in (
+            ("left_x", pad.left_x), ("left_y", pad.left_y),
+            ("right_x", pad.right_x), ("right_y", pad.right_y),
+        ):
+            if abs(value) > dz:
+                key = self.axis_keys.get(f"{name}{'+' if value > 0 else '-'}")
+                if key and key.upper() in VK_CODES:
+                    codes.add(VK_CODES[key.upper()])
+
+        for name, value in (("lt", pad.lt), ("rt", pad.rt)):
+            if value > 0.5:
+                key = self.axis_keys.get(name)
+                if key and key.upper() in VK_CODES:
+                    codes.add(VK_CODES[key.upper()])
+        return codes
+
+    def send(self, pad: VirtualPad) -> None:
+        want = self._keycodes(pad)
+        for vk in want - self._held:
+            self._key(vk, False)
+        for vk in self._held - want:
+            self._key(vk, True)
+        self._held = want
 
     def neutral(self) -> None:
         self.send(VirtualPad())

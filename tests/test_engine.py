@@ -7,22 +7,22 @@ sending input. Both look fine in the UI and produce no error message.
 from __future__ import annotations
 
 import sys
-import time
 from pathlib import Path
 
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from airctrl.engine import Engine, EngineConfig  # noqa: E402
-from airctrl.input_backend import (  # noqa: E402
+from airctrl.engine import Engine, EngineConfig
+from airctrl.input_backend import (
+    VK_CODES,
     NullBackend,
     SendInputBackend,
     ViGEmBackend,
     create_backend,
 )
-from airctrl.mapping import Profile  # noqa: E402
-from airctrl.types import VirtualPad  # noqa: E402
+from airctrl.mapping import Profile
+from airctrl.types import VirtualPad
 
 PROFILES = Path(__file__).resolve().parent.parent / "profiles"
 
@@ -60,14 +60,52 @@ def test_sendinput_backend_never_triggers_with_neutral_pad():
 def test_sendinput_maps_analog_to_keys_past_half_deflection():
     b = SendInputBackend()
     b.open()
-    b.send(VirtualPad(left_x=0.9))  # hard right → D
-    assert "pad.a" not in b._held or True
-    held_targets = set(b._held)
+
+    # A hard right push must press the D key.
+    b.send(VirtualPad(left_x=0.9))
+    assert VK_CODES["D"] in b._held, "a hard right deflection must press D"
+    assert VK_CODES["A"] not in b._held
+
+    # Centred must release everything: a resting stick cannot hold a key down.
     b.neutral()
-    assert b._held == set(), "neutral must release everything"
+    assert b._held == set(), "neutral must release every key"
+
+    # Inside the deadband must be silent.
+    b.send(VirtualPad(left_x=0.1))
+    assert b._held == set(), "0.1 deflection is inside the deadband"
     b.close()
-    # Sanity: something was pressed for a hard deflection.
-    assert isinstance(held_targets, set)
+
+
+def test_sendinput_analog_is_not_silently_dropped():
+    """Regression: axis keys were added to the wanted set and then filtered out because
+    they were not in the button mapping table, so analog input never reached Windows."""
+    b = SendInputBackend()
+    b.open()
+    for key, pad in (
+        ("W", VirtualPad(left_y=0.9)),
+        ("S", VirtualPad(left_y=-0.9)),
+        ("D", VirtualPad(left_x=0.9)),
+        ("A", VirtualPad(left_x=-0.9)),
+        ("C", VirtualPad(rt=0.9)),
+        ("X", VirtualPad(lt=0.9)),
+    ):
+        b.neutral()
+        b.send(pad)
+        assert VK_CODES[key] in b._held, f"{key} should be held for {pad}"
+    b.neutral()
+    assert b._held == set()
+    b.close()
+
+
+def test_sendinput_button_maps_to_configured_key():
+    b = SendInputBackend()
+    b.open()
+    b.send(VirtualPad(buttons={"pad.a"}))
+    assert VK_CODES["SPACE"] in b._held
+    b.send(VirtualPad(buttons={"pad.b"}))
+    assert VK_CODES["CTRL"] in b._held
+    assert VK_CODES["SPACE"] not in b._held, "released buttons must be released"
+    b.close()
 
 
 @pytest.mark.skipif(not ViGEmBackend().open(), reason="ViGEmBus driver not installed")
