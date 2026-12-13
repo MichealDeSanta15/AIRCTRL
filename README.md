@@ -178,9 +178,15 @@ airctrl/
 ```powershell
 .venv\Scripts\python.exe -m pytest tests -q      # 111 unit tests, no hardware needed
 .venv\Scripts\python.exe tests\test_live.py      # end-to-end, needs camera + driver
-.venv\Scripts\python.exe -m airctrl --check      # verify models, driver, camera
-powershell -File scripts\build_exe.ps1           # single .exe via Nuitka
+.venv\Scripts\python.exe -m airctrl --check      # verify models, driver, camera, profiles
+powershell -File scripts\build_exe.ps1           # build\main.dist\AIRCTRL.exe (fast start)
+powershell -File scripts\build_exe.ps1 -OneFile  # build\AIRCTRL.exe, one file (~130 MB)
 ```
+
+The packaging has four non-obvious traps documented in
+[`docs/INSTALL.md`](docs/INSTALL.md#building-a-single-exe) — every one of them produces
+an exe that builds successfully and then fails at runtime, so always run
+`AIRCTRL.exe --check` after building rather than trusting the build log.
 
 ## Status
 

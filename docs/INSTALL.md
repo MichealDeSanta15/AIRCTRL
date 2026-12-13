@@ -97,6 +97,17 @@ Switch `--pose lite` (default) or lower `--width`. Close other apps using the ca
 Install HidHide and hide your physical controller, or the game may have grabbed the
 wrong device.
 
+## Where your data lives
+
+| Build | Location |
+|---|---|
+| Run from source | `data/` in the repo |
+| Packaged `.exe` | `%LOCALAPPDATA%\AIRCTRL` |
+
+The packaged build deliberately does **not** store state next to the executable: a
+one-file build extracts to a fresh temp directory on every launch, so anything written
+there would disappear. Set `AIRCTRL_DATA` to override either case.
+
 ## Building a single .exe
 
 ```powershell
