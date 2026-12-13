@@ -3,7 +3,10 @@ from __future__ import annotations
 
 import argparse
 import sys
+import time
 from pathlib import Path
+
+from .paths import find_root, models_dir, profiles_dir
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -131,8 +134,17 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def _check() -> int:
+    """Verify the whole chain, not just that files exist.
+
+    A packaging mistake once produced an .exe that passed a naive file check and then
+    crashed on launch, because matplotlib had been excluded and mediapipe imports it.
+    So this now actually constructs each component instead of assuming.
+    """
     ok = True
-    models = ROOT / "assets" / "models"
+    root = find_root()
+    print(f"[info] root: {root}")
+
+    models = models_dir()
     for name in ("pose_landmarker_lite.task", "hand_landmarker.task"):
         p = models / name
         if p.exists():
@@ -145,37 +157,76 @@ def _check() -> int:
         import mediapipe
 
         print(f"[ok]   mediapipe {mediapipe.__version__}")
-    except ImportError:
-        print("[fail] mediapipe not installed")
+    except Exception as exc:
+        print(f"[fail] mediapipe import failed: {exc}")
+        ok = False
+
+    # Importing mediapipe is not enough: the failure was inside its own submodules.
+    try:
+        from .tracker import Tracker
+
+        Tracker(models).close()
+        print("[ok]   pose + hand landmarkers constructed")
+    except Exception as exc:
+        print(f"[fail] tracker failed to initialise: {exc}")
         ok = False
 
     try:
-        from .input_backend import ViGEmBackend, XInputReader
+        from .input_backend import SendInputBackend, ViGEmBackend, XInputReader
 
         b = ViGEmBackend()
         if b.open():
             print(f"[ok]   vigem: {b.status}")
-            import time
-
             time.sleep(1.0)
             r = XInputReader()
             if r.available:
                 state = r.read()
-                print(f"[{'ok' if state else 'warn'}]   xinput readback: {'pad visible' if state else 'no pad'}")
+                print(
+                    f"[{'ok' if state else 'warn'}]   xinput readback: "
+                    f"{'pad visible' if state else 'no pad'}"
+                )
             b.close()
         else:
             print(f"[warn] vigem: {b.status} — will fall back to SendInput")
+        s = SendInputBackend()
+        s.open()
+        s.neutral()
+        s.close()
+        print("[ok]   sendinput fallback available")
     except Exception as exc:
-        print(f"[warn] vigem check failed: {exc}")
-
-    from .capture import list_cameras
-
-    cams = list_cameras(3)
-    if cams:
-        print(f"[ok]   cameras: {', '.join(f'{c.index} ({c.width}x{c.height})' for c in cams)}")
-    else:
-        print("[fail] no camera found")
+        print(f"[fail] input backend check failed: {exc}")
         ok = False
+
+    try:
+        from .capture import list_cameras
+
+        cams = list_cameras(3)
+        if cams:
+            print(f"[ok]   cameras: {', '.join(f'{c.index} ({c.width}x{c.height})' for c in cams)}")
+        else:
+            print("[fail] no camera found")
+            ok = False
+    except Exception as exc:
+        print(f"[fail] camera check failed: {exc}")
+        ok = False
+
+    try:
+        from .mapping import Profile
+        from .ui.profile_editor import KNOWN_SIGNALS
+
+        for path in sorted(profiles_dir().glob("*.yaml")):
+            problems = Profile.load(path).validate(set(KNOWN_SIGNALS))
+            if problems:
+                print(f"[fail] profile {path.name}: {problems}")
+                ok = False
+            else:
+                print(f"[ok]   profile {path.name}")
+    except Exception as exc:
+        print(f"[fail] profile check failed: {exc}")
+        ok = False
+
+    print()
+    print("All checks passed." if ok else "Some checks FAILED — see above.")
     return 0 if ok else 1
 
 

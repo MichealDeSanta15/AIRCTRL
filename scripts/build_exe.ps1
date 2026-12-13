@@ -48,7 +48,12 @@ try {
         "--include-package=airctrl",
         "--include-package=mediapipe",
         "--include-package-data=mediapipe",
-        "--nofollow-import-to=matplotlib",
+        # vgamepad ships ViGEmClient.dll as package data; without this the exe builds
+        # fine and then fails at runtime with "could not find module ViGEmClient.dll".
+        "--include-package=vgamepad",
+        "--include-package-data=vgamepad",
+        # matplotlib must NOT be excluded: mediapipe.tasks.python.vision.drawing_utils
+        # imports it at module level, so excluding it breaks mediapipe entirely.
         "--nofollow-import-to=tkinter",
         "--nofollow-import-to=pytest",
         "--output-dir=build",
