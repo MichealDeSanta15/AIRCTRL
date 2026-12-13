@@ -78,8 +78,27 @@ def test_build_script_does_not_exclude_matplotlib():
 
 def test_build_script_bundles_the_vigem_client_dlls():
     """vgamepad loads ViGEmClient.dll via ctypes at runtime, so Nuitka's DLL scan misses
-    it and the packaged app silently loses its virtual pad."""
-    assert "vgamepad/win/vigem/client" in _active_lines(SCRIPTS / "build_exe.ps1")
+    it and the packaged app silently loses its virtual pad.
+
+    The mechanism matters: Nuitka *skips* .dll files inside --include-data-dir (it warns
+    "No data files in directory"), so it must use --include-data-files instead. That was
+    verified with a minimal build rather than assumed.
+    """
+    active = _active_lines(SCRIPTS / "build_exe.ps1")
+    assert "--include-data-files=" in active, "DLLs must use --include-data-files"
+    assert "vgamepad/win/vigem/client" in active
+    assert "win\\vigem\\client" in active, "must resolve the DLL from the installed package"
+    # Both architectures should be attempted.
+    assert '"x64"' in active and '"x86"' in active
+    # And the directory form must not be relied on for DLLs.
+    assert "include-data-dir=$vgRoot" not in active
+
+
+def test_setup_script_mentions_the_driver():
+    """A fresh clone has no virtual pad until ViGEmBus is installed, and the symptom is
+    'it does nothing', so setup must point at the installer."""
+    text = (SCRIPTS / "setup.ps1").read_text(encoding="ascii")
+    assert "install_vigem" in text or "ViGEmBus" in text
 
 
 def test_setup_script_installs_mediapipe_before_qt():

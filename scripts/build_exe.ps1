@@ -36,15 +36,19 @@ try {
     }
 
     # vgamepad loads ViGEmClient.dll through ctypes at runtime, so nothing links against
-    # it and Nuitka's DLL scan never sees it. Without this the exe builds cleanly and
-    # then has no virtual pad. Resolve the path from the venv rather than hardcoding it.
-    $vgClient = (& $py -c "import os, vgamepad; print(os.path.join(os.path.dirname(vgamepad.__file__), 'win', 'vigem', 'client'))" 2>$null | Select-Object -Last 1)
-    if ($vgClient) { $vgClient = $vgClient.Trim() }
-    if (-not $vgClient -or -not (Test-Path $vgClient)) {
-        Write-Host "Could not locate vgamepad client DLL directory; the virtual pad will be unavailable." -ForegroundColor Yellow
-        $vgClient = $null
-    } else {
-        Write-Host "Bundling ViGEmClient DLLs from $vgClient" -ForegroundColor Cyan
+    # it and Nuitka's DLL scan never sees it. It cannot go through --include-data-dir
+    # either: Nuitka deliberately skips .dll files in data *directories* ("WARNING: No
+    # data files in directory"). --include-data-files takes them explicitly.
+    $vgRoot = (& $py -c "import os, vgamepad; print(os.path.dirname(vgamepad.__file__))" 2>$null | Select-Object -Last 1)
+    if ($vgRoot) { $vgRoot = $vgRoot.Trim() }
+    $vgDllArgs = @()
+    foreach ($arch in @("x64", "x86")) {
+        $dll = Join-Path $vgRoot "win\vigem\client\$arch\ViGEmClient.dll"
+        if ($vgRoot -and (Test-Path $dll)) {
+            $vgDllArgs += "--include-data-files=$dll=vgamepad/win/vigem/client/$arch/ViGEmClient.dll"
+        } else {
+            Write-Host "Missing ViGEmClient.dll for $arch; the virtual pad will be unavailable." -ForegroundColor Yellow
+        }
     }
 
     $args = @(
@@ -74,6 +78,7 @@ try {
         "--output-dir=build",
         "--output-filename=AIRCTRL.exe"
     )
+    $args += $vgDllArgs
 
     if ($OneFile) {
         $args += "--onefile"

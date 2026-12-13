@@ -34,6 +34,18 @@ try {
     & $py -m pytest tests -q
 
     Write-Host ""
+    Write-Host "Checking for the ViGEmBus driver..." -ForegroundColor Cyan
+    $vigem = Get-Service -Name "ViGEmBus" -ErrorAction SilentlyContinue
+    if ($vigem) {
+        Write-Host "ViGEmBus is installed ($($vigem.Status))." -ForegroundColor Green
+    } else {
+        Write-Host "ViGEmBus is NOT installed. Without it AIRCTRL still runs, but falls" -ForegroundColor Yellow
+        Write-Host "back to keyboard injection and you lose analog sticks and triggers." -ForegroundColor Yellow
+        Write-Host "Install it with (needs admin, then reboot):" -ForegroundColor Yellow
+        Write-Host "    powershell -ExecutionPolicy Bypass -File scripts\install_vigem.ps1"
+    }
+
+    Write-Host ""
     Write-Host "Setup complete. Verify with:" -ForegroundColor Green
     Write-Host "    .venv\Scripts\python.exe -m airctrl --check"
     Write-Host "Then run:"
