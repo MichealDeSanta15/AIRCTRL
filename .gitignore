@@ -21,6 +21,16 @@ data/
 logs/
 *.log
 
+# scratch output from exe/build verification
+execheck*.txt
+exegui*.txt
+of*.txt
+run_*.txt
+
+# tool caches
+.pytest_cache/
+.ruff_cache/
+
 # OS
 Thumbs.db
 .DS_Store
