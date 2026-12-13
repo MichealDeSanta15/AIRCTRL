@@ -1,0 +1,109 @@
+# Default / sandbox profile
+#
+# Loads with no game running. Every meaningful signal drives something on the virtual
+# pad, so the Input Lab shows exactly what AIRCTRL is producing. This is the profile
+# you use to test a new camera position or a calibration change.
+name: Default Sandbox
+description: >-
+  Everything mapped, nothing game-specific. Use this to verify tracking and to watch
+  the virtual pad respond in the Input Lab.
+
+backend: vigem
+hotkey_panic: f10
+
+axes:
+  - target: pad.left_x
+    from: body.lean.x
+    deadzone: 0.10
+
+  - target: pad.left_y
+    from: body.lean.z
+    deadzone: 0.10
+
+  - target: pad.right_x
+    from: hand.R.aim.yaw
+    deadzone: 0.08
+    curve: 1.2
+
+  - target: pad.right_y
+    from: hand.R.aim.pitch
+    deadzone: 0.08
+    curve: 1.2
+
+  # Cadence → analog throttle. Feel your own footstep rate as a trigger pull.
+  - target: pad.rt
+    from: body.speed
+    deadzone: 0.05
+    curve: 1.1
+
+  # Grip strength → analogue brake. Squeeze your left fist, the brake comes on.
+  - target: pad.lt
+    from: hand.L.grip
+    deadzone: 0.08
+
+buttons:
+  - target: pad.a
+    from: body.jump
+    when: body.jump > 0.6
+    hold_ms: 80
+    cooldown_ms: 300
+
+  - target: pad.b
+    from: body.crouch
+    when: body.crouch > 0.6
+    hold_ms: 80
+    cooldown_ms: 300
+
+  - target: pad.x
+    from: motion.punch.L
+    when: motion.punch.L > 0.65
+    hold_ms: 60
+    cooldown_ms: 200
+
+  - target: pad.y
+    from: motion.punch.R
+    when: motion.punch.R > 0.65
+    hold_ms: 60
+    cooldown_ms: 200
+
+  - target: pad.lb
+    from: hand.L.grip
+    when: hand.L.grip > 0.7
+    latch: true
+
+  - target: pad.rb
+    from: hand.R.grip
+    when: hand.R.grip > 0.7
+    latch: true
+
+modes:
+  - name: wheel
+    enter: "prop.wheel.engaged > 0.5"
+    exit: "prop.wheel.engaged < 0.5"
+    priority: 30
+    axes:
+      - target: pad.left_x
+        from: prop.wheel.angle
+        deadzone: 0.03
+        curve: 1.0
+        response_ms: 18
+
+  - name: gun
+    enter: "hand.R.is_gun > 0.5"
+    exit: "hand.R.is_gun < 0.5"
+    priority: 40
+    axes:
+      - target: pad.right_x
+        from: hand.R.aim.yaw
+        deadzone: 0.05
+        curve: 1.3
+      - target: pad.right_y
+        from: hand.R.aim.pitch
+        deadzone: 0.05
+        curve: 1.3
+    buttons:
+      - target: pad.rt
+        from: prop.gun.R.fired
+        when: prop.gun.R.fired > 0.5
+        hold_ms: 50
+        cooldown_ms: 140

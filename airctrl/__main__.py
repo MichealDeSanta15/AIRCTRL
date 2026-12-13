@@ -1,0 +1,185 @@
+"""Entry point: python -m airctrl"""
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="airctrl", description="Your body is the controller.")
+    parser.add_argument("--camera", type=int, default=0, help="camera index")
+    parser.add_argument("--profile", type=str, default="default", help="profile name in profiles/")
+    parser.add_argument("--backend", choices=["vigem", "sendinput", "null"], default="vigem")
+    parser.add_argument("--width", type=int, default=1280)
+    parser.add_argument("--height", type=int, default=720)
+    parser.add_argument("--fps", type=int, default=60)
+    parser.add_argument("--pose", choices=["lite", "full"], default="lite")
+    parser.add_argument("--no-gui", action="store_true", help="headless: print signals to stdout")
+    parser.add_argument("--overlay", action="store_true", help="show the click-through HUD over games")
+    parser.add_argument(
+        "--overlay-pos",
+        choices=["bottom-left", "bottom-right", "top-left", "top-right"],
+        default="bottom-left",
+    )
+    parser.add_argument("--list-cameras", action="store_true")
+    parser.add_argument("--check", action="store_true", help="verify models, driver, camera and exit")
+    args = parser.parse_args(argv)
+
+    if args.list_cameras:
+        from .capture import list_cameras
+
+        for cam in list_cameras():
+            print(f"[{cam.index}] {cam.name}  {cam.width}x{cam.height} @ {cam.fps:.0f}")
+        return 0
+
+    if args.check:
+        return _check()
+
+    from .engine import EngineConfig, Engine
+    from .mapping import Profile
+
+    profile_path = ROOT / "profiles" / f"{args.profile}.yaml"
+    try:
+        profile = Profile.load(profile_path)
+    except FileNotFoundError:
+        print(f"profile not found: {profile_path}", file=sys.stderr)
+        return 2
+    except Exception as exc:  # noqa: BLE001
+        print(f"profile invalid: {exc}", file=sys.stderr)
+        return 2
+
+    cfg = EngineConfig(
+        camera_index=args.camera,
+        width=args.width,
+        height=args.height,
+        fps=args.fps,
+        backend=args.backend,
+        pose_model="pose_landmarker_full.task" if args.pose == "full" else "pose_landmarker_lite.task",
+        data_dir=ROOT / "data",
+    )
+    engine = Engine(cfg, profile)
+
+    if args.no_gui:
+        return _headless(engine)
+
+    from PySide6.QtWidgets import QApplication
+
+    from .hotkeys import register
+    from .ui.hud import OverlayController
+    from .ui.main_window import MainWindow
+    from .ui.theme import QSS
+
+    app = QApplication(sys.argv[:1])
+    app.setApplicationName("AIRCTRL")
+    app.setStyleSheet(QSS)
+
+    win = MainWindow(engine)
+    win.show()
+
+    overlay = OverlayController(args.overlay, args.overlay_pos)
+    overlay.attach(engine)
+    win.set_overlay(overlay)
+    win.btn_overlay.setChecked(args.overlay)
+
+    hotkeys = register(
+        {"panic": "f10", "toggle": "f9", "overlay": "f8"},
+        {
+            "panic": win.panic,
+            "toggle": win.toggle_run,
+            "overlay": lambda: overlay.overlay and overlay.toggle(),
+        },
+    )
+
+    try:
+        engine.start()
+        engine.resume()
+        win.btn_start.setText("Stop")
+    except Exception as exc:  # noqa: BLE001
+        print(f"engine failed to start: {exc}", file=sys.stderr)
+
+    code = app.exec()
+    hotkeys.stop()
+    overlay.stop()
+    engine.stop()
+    return code
+
+
+def _check() -> int:
+    ok = True
+    models = ROOT / "assets" / "models"
+    for name in ("pose_landmarker_lite.task", "hand_landmarker.task"):
+        p = models / name
+        if p.exists():
+            print(f"[ok]   model {name} ({p.stat().st_size / 1e6:.1f} MB)")
+        else:
+            print(f"[fail] model {name} missing — run scripts/fetch_models.py")
+            ok = False
+
+    try:
+        import mediapipe  # noqa: F401
+
+        print(f"[ok]   mediapipe {mediapipe.__version__}")
+    except ImportError:
+        print("[fail] mediapipe not installed")
+        ok = False
+
+    try:
+        from .input_backend import ViGEmBackend, XInputReader
+
+        b = ViGEmBackend()
+        if b.open():
+            print(f"[ok]   vigem: {b.status}")
+            import time
+
+            time.sleep(1.0)
+            r = XInputReader()
+            if r.available:
+                state = r.read()
+                print(f"[{'ok' if state else 'warn'}]   xinput readback: {'pad visible' if state else 'no pad'}")
+            b.close()
+        else:
+            print(f"[warn] vigem: {b.status} — will fall back to SendInput")
+    except Exception as exc:  # noqa: BLE001
+        print(f"[warn] vigem check failed: {exc}")
+
+    from .capture import list_cameras
+
+    cams = list_cameras(3)
+    if cams:
+        print(f"[ok]   cameras: {', '.join(f'{c.index} ({c.width}x{c.height})' for c in cams)}")
+    else:
+        print("[fail] no camera found")
+        ok = False
+    return 0 if ok else 1
+
+
+def _headless(engine) -> int:
+    import time
+
+    engine.start()
+    engine.resume()
+    print("running headless — ctrl+c to stop", file=sys.stderr)
+    try:
+        while True:
+            snap = engine.snapshot()
+            pad = snap.pad
+            print(
+                f"\rfps {snap.capture_fps:4.0f} infer {snap.infer_ms:5.1f}ms "
+                f"LX {pad.left_x:+.2f} LY {pad.left_y:+.2f} RT {pad.rt:.2f} "
+                f"btn {','.join(sorted(pad.buttons)) or '-'}    ",
+                end="",
+                flush=True,
+            )
+            time.sleep(0.1)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        engine.stop()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

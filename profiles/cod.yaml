@@ -1,0 +1,119 @@
+# Call of Duty (MW series) — first-person shooter
+#
+# CoD rejects injected keyboard *and* virtual pads in some modes because of Ricochet.
+# Read the notes in docs/INPUT_NOTES.md: for online play use the keyboard backend and
+# expect it to be flagged; for campaign/offline the virtual pad is fine.
+#
+# The design here is a proper "gun mode": finger-gun engages aim, thumb is the
+# trigger, wrist movement aims, lean moves the character.
+name: Call of Duty
+description: >-
+  FPS profile built around a finger-gun aim mode. Aiming, firing, sprinting and
+  reload are all separate signals, so you never shoot when you meant to run.
+
+backend: vigem
+hotkey_panic: f10
+
+axes:
+  # Movement
+  - target: pad.left_x
+    from: body.lean.x
+    deadzone: 0.12
+    curve: 1.0
+    response_ms: 45
+
+  - target: pad.left_y
+    from: body.lean.z
+    deadzone: 0.14
+    curve: 1.0
+    response_ms: 45
+
+  # Sprint from step cadence — analog, so a slow jog is a walk.
+  - target: pad.lt
+    from: body.speed
+    deadzone: 0.10
+    curve: 1.1
+    response_ms: 120
+
+  # Crouch as an analog-ish trigger press (CoD crouch is a toggle, so we threshold).
+  - target: pad.rt
+    from: body.crouch
+    deadzone: 0.25
+    curve: 1.0
+    response_ms: 60
+
+buttons:
+  # Jump from the hip impulse. Jump is intentionally hard to trigger accidentally.
+  - target: pad.a
+    from: body.jump
+    when: "body.jump > 0.62"
+    hold_ms: 80
+    cooldown_ms: 400
+
+  # Reload: left hand fist + pinch, a deliberate two-finger action.
+  - target: pad.x
+    from: hand.L.pinch
+    when: "hand.L.pinch > 0.65 and hand.L.grip > 0.45"
+    hold_ms: 70
+    cooldown_ms: 900
+
+  # Melee: a committed left punch.
+  - target: pad.b
+    from: motion.punch.L
+    when: "motion.punch.L > 0.70"
+    hold_ms: 60
+    cooldown_ms: 500
+
+modes:
+  # ---- AIM: entered by forming a finger-gun with the right hand.
+  # While aiming, wrist aim drives the right stick, thumb drives the trigger, lean
+  # is amplified for finer strafing, and the left stick stops sprinting.
+  - name: aim
+    enter: "hand.R.is_gun > 0.5 and hand.R.present > 0.5"
+    exit: "hand.R.is_gun < 0.5"
+    priority: 50
+    axes:
+      # Aim: yaw/pitch from index-finger direction. Low curve for precision.
+      - target: pad.right_x
+        from: hand.R.aim.yaw
+        deadzone: 0.05
+        curve: 1.35
+        response_ms: 35
+        clamp: [-1, 1]
+
+      - target: pad.right_y
+        from: hand.R.aim.pitch
+        deadzone: 0.05
+        curve: 1.35
+        response_ms: 35
+        clamp: [-1, 1]
+
+      # Strafe while aiming: tighter, slower, no deadzone hunt.
+      - target: pad.left_x
+        from: body.lean.x
+        deadzone: 0.10
+        curve: 1.5
+        response_ms: 70
+
+      # Hip crouch cancels sprint while aiming.
+      - target: pad.lt
+        from: body.speed
+        deadzone: 0.9
+        curve: 1.0
+        response_ms: 200
+
+    buttons:
+      # Fire: thumb trigger. Short cooldown = automatic weapon, and the re-arm in the
+      # Gun prop prevents a held thumb from firing continuously.
+      - target: pad.rt
+        from: hand.R.trigger
+        when: "hand.R.trigger > 0.5"
+        hold_ms: 40
+        cooldown_ms: 120
+
+      # Aim-down-sights is not needed: the mode itself is the ADS state, and we hold
+      # the right-stick click so games that use it get a consistent input.
+      - target: pad.rs
+        from: hand.R.is_gun
+        when: "hand.R.is_gun > 0.5"
+        latch: true

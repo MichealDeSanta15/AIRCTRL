@@ -1,0 +1,73 @@
+# Silent Hill 2 (Remake) — third-person survival horror
+#
+# This is the gentlest profile: slow movement, deliberate melee, and a heavy emphasis
+# on not flinching. Walking in place is the primary locomotion input; combat is one
+# melee swing and a dodge.
+name: Silent Hill 2
+description: >-
+  Third-person horror. Slow, deliberate melee and careful movement; nothing here
+  fires on a twitch, and there is a long cooldown so an accidental arm movement
+  doesn't swing your weapon.
+
+backend: vigem
+hotkey_panic: f10
+
+axes:
+  # Walk / run forward. body.speed comes from step cadence, so the pace of your
+  # steps is literally the pace of James.
+  - target: pad.left_y
+    from: body.speed
+    deadzone: 0.05
+    curve: 1.2
+    response_ms: 250
+    invert_source: true   # stick Y up = forward
+
+  # Turning / strafing with body lean.
+  - target: pad.left_x
+    from: body.lean.x
+    deadzone: 0.16
+    curve: 1.0
+    response_ms: 90
+
+  # Camera look on the right stick from head/torso rotation.
+  - target: pad.right_x
+    from: body.lean.z
+    deadzone: 0.22
+    curve: 1.0
+    response_ms: 180
+
+buttons:
+  # Melee: a committed right-hand swing.
+  - target: pad.rb
+    from: motion.swing.R
+    when: "motion.swing.R > 0.45 and hand.R.grip > 0.5"
+    hold_ms: 90
+    cooldown_ms: 900
+
+  # Dodge: quick crouch-and-lean.
+  - target: pad.a
+    from: body.crouch
+    when: "body.crouch > 0.55 and body.lean.x > 0.25"
+    hold_ms: 80
+    cooldown_ms: 900
+
+  # Interact / pick up: pinch.
+  - target: pad.x
+    from: hand.R.pinch
+    when: "hand.R.pinch > 0.6"
+    hold_ms: 70
+    cooldown_ms: 600
+
+  # Flashlight / map.
+  - target: pad.y
+    from: hand.L.pinch
+    when: "hand.L.pinch > 0.6"
+    hold_ms: 70
+    cooldown_ms: 600
+
+  # Heal: both hands open, palms together (an intentional, hard-to-trigger pose).
+  - target: pad.b
+    from: body.crouch
+    when: "body.crouch > 0.5 and hand.L.grip < 0.25 and hand.R.grip < 0.25"
+    hold_ms: 100
+    cooldown_ms: 1500

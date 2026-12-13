@@ -1,0 +1,81 @@
+# Build AIRCTRL.exe — a single self-contained Windows executable.
+#
+# Nuitka is used rather than PyInstaller because it compiles to real machine code and
+# handles the MediaPipe native libraries far more reliably. The tradeoff is a slower
+# build (~5 minutes).
+#
+# Usage:
+#     powershell -ExecutionPolicy Bypass -File scripts\build_exe.ps1
+#     powershell -ExecutionPolicy Bypass -File scripts\build_exe.ps1 -OneFile
+
+param(
+    [switch]$OneFile,
+    [switch]$Console
+)
+
+$ErrorActionPreference = "Stop"
+$root = Split-Path -Parent $PSScriptRoot
+
+Push-Location $root
+try {
+    $py = Join-Path $root ".venv\Scripts\python.exe"
+    if (-not (Test-Path $py)) {
+        Write-Host "No venv found. Run the install steps in docs\INSTALL.md first." -ForegroundColor Red
+        exit 1
+    }
+
+    Write-Host "Ensuring build dependencies..." -ForegroundColor Cyan
+    & $py -m pip install --progress-bar off nuitka ordered-set zstandard 2>&1 | Out-Null
+
+    if (-not (Test-Path "assets\models\pose_landmarker_lite.task")) {
+        Write-Host "Models missing. Running fetch_models.py..." -ForegroundColor Yellow
+        & $py "scripts\fetch_models.py"
+    }
+
+    $args = @(
+        "-m", "nuitka",
+        "--standalone",
+        "--assume-yes-for-downloads",
+        "--enable-plugin=pyside6",
+        "--windows-company-name=AIRCTRL",
+        "--windows-product-name=AIRCTRL",
+        "--windows-file-description=Your body is the controller",
+        "--windows-icon-from-ico=assets\icons\airctrl.ico",
+        "--include-data-dir=assets=assets",
+        "--include-data-dir=profiles=profiles",
+        "--include-package=mediapipe",
+        "--include-package-data=mediapipe",
+        "--nofollow-import-to=matplotlib",
+        "--nofollow-import-to=tkinter",
+        "--nofollow-import-to=pytest",
+        "--output-dir=build",
+        "--output-filename=AIRCTRL.exe"
+    )
+
+    if ($OneFile) {
+        $args += "--onefile"
+        Write-Host "Building ONE-FILE executable (slow startup, single .exe)" -ForegroundColor Cyan
+    } else {
+        Write-Host "Building standalone folder (fast startup)" -ForegroundColor Cyan
+    }
+    if (-not $Console) {
+        $args += "--windows-disable-console"
+    }
+    $args += "airctrl\__main__.py"
+
+    Write-Host "Running Nuitka. This takes several minutes..." -ForegroundColor Cyan
+    & $py @args
+
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "Build failed." -ForegroundColor Red
+        exit $LASTEXITCODE
+    }
+
+    Write-Host ""
+    Write-Host "Build complete." -ForegroundColor Green
+    Get-ChildItem "build" -Recurse -Filter "AIRCTRL.exe" -ErrorAction SilentlyContinue |
+        Select-Object FullName, @{N = "MB"; E = { [math]::Round($_.Length / 1MB, 1) } } |
+        Format-Table -AutoSize
+} finally {
+    Pop-Location
+}

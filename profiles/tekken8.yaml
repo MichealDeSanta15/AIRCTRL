@@ -1,0 +1,76 @@
+# Tekken 8 — fighting profile
+#
+# Fighting games need fast, unambiguous discrete inputs, not smooth analog. Every
+# move here has a short hold and a generous cooldown; false positives are worse than
+# a missed input because they cost you the round.
+name: Tekken 8
+description: >-
+  Body-driven 3D fighting. Punches and kicks are recognised from wrist velocity plus
+  arm extension, so you throw the move you actually threw.
+
+backend: vigem
+hotkey_panic: f10
+
+axes:
+  # Sidestep — lean left/right is exactly a fighting sidestep.
+  - target: pad.left_x
+    from: body.lean.x
+    deadzone: 0.22
+    curve: 1.0
+    response_ms: 20
+
+  # Walk forward/back from stance: lean back = backstep, lean in = approach.
+  - target: pad.left_y
+    from: body.lean.z
+    deadzone: 0.25
+    curve: 1.0
+    response_ms: 30
+
+buttons:
+  # --- punches: left hand → square, right hand → triangle
+  - target: pad.x
+    from: motion.punch.L
+    when: "> 0.62"
+    hold_ms: 60
+    cooldown_ms: 180
+
+  - target: pad.y
+    from: motion.punch.R
+    when: "> 0.62"
+    hold_ms: 60
+    cooldown_ms: 180
+
+  # --- kicks live in the `kicks` mode below: they need an unambiguous stance so a
+  #     punch never registers as a kick.
+
+  # --- guard: both hands closed and raised in front of the chest
+  - target: pad.lb
+    from: hand.L.grip
+    when: "hand.L.grip > 0.60 and hand.R.grip > 0.60 and body.L.arm_ext < 0.75"
+    latch: true
+
+  # --- throw / grab: two-hand pinch
+  - target: pad.rb
+    from: hand.R.pinch
+    when: "hand.R.pinch > 0.60 and hand.L.pinch > 0.60"
+    hold_ms: 70
+    cooldown_ms: 500
+
+modes:
+  # Raising the right arm into a guard stance exposes kick buttons on the same
+  # signals, so punches and kicks never collide.
+  - name: kicks
+    enter: "hand.R.is_fist > 0.5 and body.R.arm_ext > 0.55"
+    exit: "body.R.arm_ext < 0.45"
+    priority: 20
+    buttons:
+      - target: pad.b
+        from: motion.swing.R
+        when: "> 0.55"
+        hold_ms: 55
+        cooldown_ms: 220
+      - target: pad.a
+        from: motion.punch.R
+        when: "> 0.70"
+        hold_ms: 55
+        cooldown_ms: 240
