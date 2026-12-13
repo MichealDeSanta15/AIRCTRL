@@ -161,6 +161,19 @@ class SignalEngine:
 
         self.bus.set("body.stance", clamp(feats.get("body.stance", 0.0), -1, 2), body_conf, "smooth")
 
+        # Arm extension per side. Profiles need this to distinguish "guarding" from
+        # "swinging" — a defence stance is a raised, bent arm, which is not the same as
+        # a punch even though both are hand movements.
+        for side in ("L", "R"):
+            ext = feats.get(f"body.{side}.arm_ext", 0.0)
+            self.bus.set(f"body.{side}.arm_ext", clamp(ext, 0.0, 1.0), body_conf, "smooth")
+            self.bus.set(
+                f"body.{side}.wrist_speed",
+                clamp(feats.get(f"body.{side}.wrist_speed", 0.0) / max(0.1, c.punch_speed), 0.0, 2.0),
+                body_conf,
+                "fast",
+            )
+
         # ---- hands
         for side in ("L", "R"):
             if side not in fs.hands:

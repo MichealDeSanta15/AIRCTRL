@@ -19,6 +19,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--pose", choices=["lite", "full"], default="lite")
     parser.add_argument("--no-gui", action="store_true", help="headless: print signals to stdout")
     parser.add_argument("--overlay", action="store_true", help="show the click-through HUD over games")
+    parser.add_argument("--wizard", action="store_true", help="force the first-run checks")
     parser.add_argument(
         "--overlay-pos",
         choices=["bottom-left", "bottom-right", "top-left", "top-right"],
@@ -99,6 +100,28 @@ def main(argv: list[str] | None = None) -> int:
         win.btn_start.setText("Stop")
     except Exception as exc:
         print(f"engine failed to start: {exc}", file=sys.stderr)
+
+    # First run (or --wizard): walk the four checks that catch almost every
+    # "it doesn't work" report, before the user has to file one.
+    first_run_marker = ROOT / "data" / ".setup_complete"
+    if args.wizard or not first_run_marker.exists():
+        from .ui.wizard import Wizard
+
+        engine.stop()  # the wizard drives its own capture so it can verify things
+
+        def _after_wizard() -> None:
+            first_run_marker.parent.mkdir(parents=True, exist_ok=True)
+            first_run_marker.write_text("ok", encoding="utf-8")
+            try:
+                engine.start()
+                engine.resume()
+                win.btn_start.setText("Stop")
+                win.flash("ready — pick a profile for your game")
+            except Exception as exc:
+                print(f"engine failed to start: {exc}", file=sys.stderr)
+
+        wiz = Wizard(engine, on_finish=_after_wizard)
+        wiz.show()
 
     code = app.exec()
     hotkeys.stop()

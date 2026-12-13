@@ -44,6 +44,7 @@ KNOWN_SIGNALS: list[str] = [
     "hand.L.is_fist", "hand.R.is_fist", "hand.L.is_open", "hand.R.is_open",
     "hand.L.is_gun", "hand.R.is_gun", "hand.L.is_pinch", "hand.R.is_pinch",
     "hand.L.present", "hand.R.present",
+    "body.L.arm_ext", "body.R.arm_ext", "body.L.wrist_speed", "body.R.wrist_speed",
     "motion.punch.L", "motion.punch.R", "motion.swing.L", "motion.swing.R",
     "motion.raise.L", "motion.raise.R",
     "prop.wheel.angle", "prop.wheel.engaged",

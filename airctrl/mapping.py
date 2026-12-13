@@ -338,11 +338,27 @@ class Profile:
 
     def validate(self, valid_signals: set[str] | None = None) -> list[str]:
         problems: list[str] = []
+
+        def check_source(source: str, where: str) -> None:
+            """A source that is not a real signal is the most common profile bug.
+
+            It fails silently at runtime (the proxy returns 0.0), so the mapping looks
+            configured but never fires. Catching it at validate time is the whole point.
+            """
+            if valid_signals is None:
+                return
+            if source in valid_signals:
+                return
+            if source.startswith("gesture.") or source.startswith("state."):
+                return  # dynamic namespaces, resolved at runtime
+            problems.append(f"{where}: unknown signal {source!r}")
+
         seen: set[str] = set()
         for a in self.axes:
             if a.target in seen:
                 problems.append(f"{a.target} mapped twice in base axes")
             seen.add(a.target)
+            check_source(a.source, a.target)
             if not 0 <= a.deadzone < 0.95:
                 problems.append(f"{a.target}: deadzone must be 0..0.94")
             if a.curve <= 0:
@@ -350,6 +366,7 @@ class Profile:
             if a.lo >= a.hi:
                 problems.append(f"{a.target}: clamp lo must be < hi")
         for b in self.buttons:
+            check_source(b.source, b.target)
             if b.when:
                 try:
                     CompiledExpr(b.when, valid_signals)
@@ -360,7 +377,10 @@ class Profile:
         for m in self.modes:
             if not m.enter:
                 problems.append(f"mode {m.name}: missing enter condition")
-                continue
+            for a in m.axes:
+                check_source(a.source, f"mode {m.name}/{a.target}")
+            for b in m.buttons:
+                check_source(b.source, f"mode {m.name}/{b.target}")
             for expr, label in ((m.enter, "enter"), (m.exit, "exit")):
                 if expr:
                     try:

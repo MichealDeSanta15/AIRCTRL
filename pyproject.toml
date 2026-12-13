@@ -36,6 +36,9 @@ ignore = [
     "E501",    # long lines are fine; the formatter's job, not the linter's
     "SIM108",  # ternaries are not always clearer than if/else
     "B008",
+    "RUF001",  # en-dashes and curly quotes are correct in user-facing strings
+    "RUF002",
+    "RUF003",
 ]
 
 [tool.ruff.lint.per-file-ignores]
