@@ -26,6 +26,7 @@ execheck*.txt
 exegui*.txt
 of*.txt
 run_*.txt
+nuitka-crash-report.xml
 
 # tool caches
 .pytest_cache/
