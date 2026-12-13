@@ -287,6 +287,35 @@ def test_lean_full_drives_stick():
     assert pad.left_x < -0.25, f"opposite lean should reverse the axis, got {pad.left_x}"
 
 
+def test_stick_y_convention_end_to_end():
+    """Documents the y-axis convention, because it is a double negation and easy to break.
+
+    ``VirtualPad.y`` is *positive means stick down* (screen convention). ``ViGEmBackend``
+    negates it on the way out, because XInput is positive-up. The net effect is what a
+    player feels, so assert that rather than the intermediate number:
+
+        raise your hand -> camera looks up
+        speed up        -> move forward
+    """
+    from airctrl.input_backend import _to_i16
+    from airctrl.mapping import MappingRuntime, Profile
+
+    prof = Profile.from_dict({
+        "name": "t",
+        "axes": [{"target": "pad.right_y", "from": "hand.R.pos.y", "invert_source": True}],
+    }).compile()
+    rt = MappingRuntime(prof, 60)
+    for _ in range(120):
+        rt.tick({"hand.R.pos.y": 0.0}, 1 / 60)
+    for _ in range(60):
+        pad = rt.tick({"hand.R.pos.y": 0.6}, 1 / 60)
+
+    assert pad.right_y < 0, "raising the hand must produce a negative pad value"
+    # …which the backend negates into a positive XInput value, i.e. stick up.
+    xinput_y = _to_i16(-pad.right_y)
+    assert xinput_y > 0, "the game must see stick-up when the hand is raised"
+
+
 def test_axis_is_dead_until_neutral_is_learned():
     """Guards against the original bug: a biased signal must not move a stick while the
     neutral estimate is still warming up, or a camera spins on startup."""
