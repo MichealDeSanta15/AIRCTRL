@@ -103,5 +103,16 @@ wrong device.
 powershell -ExecutionPolicy Bypass -File scripts\build_exe.ps1
 ```
 
-Produces `dist/AIRCTRL.exe`. Models are bundled. First launch takes a few seconds while
-Nuitka's payload extracts.
+Produces `build\__main__.dist\AIRCTRL.exe` (~38 MB, plus its support folder). Add
+`-OneFile` for a single self-contained file with a slower first launch.
+
+Two packaging details that will bite anyone modifying this:
+
+1. **The build entry point is `main.py` at the repo root, never `airctrl/__main__.py`.**
+   Pointing Nuitka at a file inside the package makes it treat that file's directory as
+   the import root, which flattens the package. `airctrl/types.py` then becomes
+   top-level `types`, shadows the standard library module, and the `.exe` dies at
+   startup with a circular-import error.
+2. **Resource paths go through `airctrl/paths.py`, not `__file__`.** In a frozen build
+   `__file__` points into a temporary extraction directory, so `profiles/` and
+   `assets/` are located by searching next to the executable first.

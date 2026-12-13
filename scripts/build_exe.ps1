@@ -40,9 +40,12 @@ try {
         "--windows-company-name=AIRCTRL",
         "--windows-product-name=AIRCTRL",
         "--windows-file-description=Your body is the controller",
+        "--windows-product-version=0.1.0.0",
+        "--windows-file-version=0.1.0.0",
         "--windows-icon-from-ico=assets\icons\airctrl.ico",
         "--include-data-dir=assets=assets",
         "--include-data-dir=profiles=profiles",
+        "--include-package=airctrl",
         "--include-package=mediapipe",
         "--include-package-data=mediapipe",
         "--nofollow-import-to=matplotlib",
@@ -61,7 +64,10 @@ try {
     if (-not $Console) {
         $args += "--windows-disable-console"
     }
-    $args += "airctrl\__main__.py"
+    # Build the root launcher, never airctrl\__main__.py: pointing Nuitka at a file
+    # inside the package flattens it and types.py then shadows the stdlib "types"
+    # module, crashing at startup.
+    $args += "main.py"
 
     Write-Host "Running Nuitka. This takes several minutes..." -ForegroundColor Cyan
     & $py @args

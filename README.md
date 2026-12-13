@@ -168,8 +168,9 @@ airctrl/
 ├── input_backend.py   ViGEm · SendInput · XInput readback
 ├── gestures.py        DTW + kNN few-shot custom gestures
 ├── calibration.py     thresholds that learn from you
+├── paths.py           resource lookup for source and frozen builds
 ├── engine.py          threads and the frame→input pipeline
-└── ui/                Qt dashboard, Input Lab, click-through HUD
+└── ui/                Qt dashboard, Input Lab, profile editor, wizard, HUD
 ```
 
 ## Development

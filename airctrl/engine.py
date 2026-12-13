@@ -30,12 +30,14 @@ from .features import FeatureBuilder
 from .gestures import GestureLibrary, GestureTracker, frame_vector
 from .input_backend import InputBackend, create_backend
 from .mapping import MappingRuntime, Profile
+from .paths import data_dir as default_data_dir
+from .paths import models_dir
 from .props import PropEngine
 from .signals import SignalBus, SignalEngine
 from .tracker import Tracker
 from .types import FrameState, VirtualPad
 
-MODELS = Path(__file__).resolve().parent.parent / "assets" / "models"
+MODELS = models_dir()
 
 
 @dataclass
@@ -49,7 +51,7 @@ class EngineConfig:
     hand_roi: bool = True
     backend: str = "vigem"
     map_hz: float = 60.0
-    data_dir: Path = Path("data")
+    data_dir: Path = field(default_factory=default_data_dir)
     calibration_file: str = "calibration.json"
     gestures_file: str = "gestures.json"
     mirror: bool = True

@@ -1,0 +1,95 @@
+"""Locate bundled resources whether running from source or from a frozen .exe.
+
+Two layouts have to work:
+
+* **source** — `profiles/` and `assets/` sit next to the `airctrl/` package
+* **frozen** — Nuitka extracts into a temporary directory and puts the data dirs next
+  to the executable, so `__file__` points somewhere completely different
+
+Deriving paths from `__file__` alone works in development and silently breaks in the
+one build users actually download, which is the worst possible failure mode. So the
+search order is explicit: next to the executable first, then the source tree, then the
+current working directory.
+"""
+from __future__ import annotations
+
+import contextlib
+import os
+import sys
+from pathlib import Path
+
+
+def _candidates() -> list[Path]:
+    out: list[Path] = []
+
+    # 1. Next to the running executable (frozen builds, and manual installs).
+    exe = getattr(sys, "executable", None)
+    if exe:
+        out.append(Path(exe).resolve().parent)
+
+    # 2. The PyInstaller/Nuitka one-file extraction dir, if present.
+    meipass = getattr(sys, "_MEIPASS", None)
+    if meipass:
+        out.append(Path(meipass))
+
+    # 3. The source tree: <root>/airctrl/paths.py → <root>.
+    out.append(Path(__file__).resolve().parent.parent)
+
+    # 4. Where the user launched from.
+    with contextlib.suppress(OSError):
+        out.append(Path(os.getcwd()))
+
+    return out
+
+
+def find_root() -> Path:
+    """Root directory containing `profiles/` and `assets/`."""
+    candidates = _candidates()
+    for base in candidates:
+        if (base / "profiles").is_dir() or (base / "assets").is_dir():
+            return base
+    return candidates[-1]
+
+
+def find_dir(name: str, create: bool = False) -> Path:
+    """Locate one of the known resource directories."""
+    for base in _candidates():
+        candidate = base / name
+        if candidate.is_dir():
+            return candidate
+    root = find_root() / name
+    if create:
+        root.mkdir(parents=True, exist_ok=True)
+    return root
+
+
+def models_dir() -> Path:
+    return find_dir("assets") / "models"
+
+
+def profiles_dir() -> Path:
+    return find_dir("profiles")
+
+
+def data_dir() -> Path:
+    """Writable state. Must never be inside a read-only install directory."""
+    override = os.environ.get("AIRCTRL_DATA")
+    if override:
+        path = Path(override)
+        path.mkdir(parents=True, exist_ok=True)
+        return path
+
+    root = find_root()
+    path = root / "data"
+    try:
+        path.mkdir(parents=True, exist_ok=True)
+        return path
+    except OSError:
+        # Frozen build on a read-only volume: fall back to the user profile.
+        fallback = Path.home() / ".airctrl"
+        fallback.mkdir(parents=True, exist_ok=True)
+        return fallback
+
+
+def is_frozen() -> bool:
+    return bool(getattr(sys, "frozen", False)) or "__compiled__" in globals()
