@@ -50,12 +50,15 @@ class SteeringWheel:
         self._raw = 0.0
 
     def _observed_angle(self, left: np.ndarray, right: np.ndarray) -> float | None:
-        d = right - left
-        span = float(np.linalg.norm(d[[0, 2]]))
-        if span < self.min_span:
-            return None  # hands too close: angle is meaningless
-        # Use the image-plane x/z pair; z gives useful rotation depth when available.
-        return math.atan2(float(d[1]), float(d[0]))
+        # The wheel is held facing the camera, so turning it moves the hands up and down
+        # and the angle lives in the x-y plane. Span is measured in that same plane —
+        # an earlier version measured span in x-z, which meant the "hands too close"
+        # guard could disagree with the angle it was guarding.
+        dx = float(right[0] - left[0])
+        dy = float(right[1] - left[1])
+        if math.hypot(dx, dy) < self.min_span:
+            return None  # hands too close: the angle is meaningless
+        return math.atan2(dy, dx)
 
     def update(
         self,
@@ -118,8 +121,9 @@ class Sword:
     """One-hand swinging prop: tracks orientation and gives angular velocity.
 
     Output is (angle, speed): angle drives a horizontal attack axis, speed is what a
-    "slash" button thresholds on. Speed comes from the tip of the blade, not the hilt,
-    so a wrist flick and a full swing are distinguishable.
+    "slash" button thresholds on. Speed is the *angular* rate of the blade direction,
+    not the wrist's linear speed, so a wrist flick and a full swing are distinguishable
+    — which is the whole point of holding a sword rather than pressing a button.
     """
 
     def __init__(self, engage_grip: float = 0.55, blade_m: float = 0.9):
@@ -129,7 +133,6 @@ class Sword:
         self.angle = 0.0
         self.speed = 0.0
         self._prev_angle: float | None = None
-        self._prev_tip: np.ndarray | None = None
 
     def update(
         self,
@@ -142,7 +145,6 @@ class Sword:
             self.engaged = False
             self.speed *= max(0.0, 1.0 - 8.0 * dt)
             self._prev_angle = None
-            self._prev_tip = None
             return self.angle, self.speed
 
         self.engaged = True
