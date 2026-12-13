@@ -168,9 +168,24 @@ class GestureLibrary:
         self._buffer = []
         self._record_until = time.perf_counter() + duration
 
+    def stop_recording(self) -> str | None:
+        """Commit the current take immediately.
+
+        The recorder is otherwise purely time-driven, which means there is no way to end
+        a take early and no way to test the path deterministically. Both matter: a take
+        that never commits is a silent data loss.
+        """
+        name = self._recording
+        self._commit()
+        return name
+
     @property
     def recording(self) -> str | None:
         return self._recording
+
+    @property
+    def buffered_frames(self) -> int:
+        return len(self._buffer)
 
     def push(self, vec: np.ndarray) -> None:
         if self._recording is None:
@@ -183,6 +198,8 @@ class GestureLibrary:
         name = self._recording
         self._recording = None
         if not name or len(self._buffer) < 4:
+            # Too short to be a gesture. Drop it rather than storing noise that would
+            # then match everything.
             self._buffer = []
             return
         seq = resample(np.stack(self._buffer), 24)
@@ -227,19 +244,37 @@ class GestureLibrary:
 
 
 class GestureTracker:
-    """Sliding window of frame vectors + per-gesture fire state with cooldown.
+    """Sliding window of frame vectors + per-gesture firing state.
 
-    Fires once per performance: after a match, the gesture must fall below
-    `reset_below` before it can fire again. Without that, a held pose emits events
-    at the frame rate.
+    Two distinct outputs, deliberately kept apart:
+
+    * **the signal** (`gesture.<name>`) is an *edge*: it is 1.0 for a short pulse when
+      the gesture is first recognised, then 0 until you stop performing it. If it were
+      the raw similarity, a button mapped to it would retrigger on every frame for as
+      long as you held the pose — the "unintended repeated actions" failure this whole
+      design exists to prevent.
+    * **similarity** (`self.scores`) is the continuous match strength, which the UI
+      shows as live feedback and which analog mappings can use directly.
     """
 
-    def __init__(self, library: GestureLibrary, window: float = 1.2, hz: float = 30.0):
+    def __init__(
+        self,
+        library: GestureLibrary,
+        window: float = 1.2,
+        hz: float = 30.0,
+        pulse: float = 0.12,
+    ):
         self.lib = library
         self.window = window
-        self.maxlen = int(window * hz)
+        self.maxlen = max(4, int(window * hz))
+        self.pulse = pulse
         self._frames: list[tuple[float, np.ndarray]] = []
-        self._fired: set[str] = set()
+        self._hold_until: dict[str, float] = {}
+        # Fired gestures stay disarmed until the motion stops matching. Without this,
+        # a pose held continuously emits a pulse on every pulse-period — the exact
+        # "unintended repeated actions" failure the design is meant to avoid.
+        self._disarmed: set[str] = set()
+        self.scores: dict[str, float] = {}
 
     def update(self, vec: np.ndarray, ts: float) -> dict[str, float]:
         self._frames.append((ts, vec))
@@ -248,22 +283,32 @@ class GestureTracker:
 
         seq = np.stack([f for _, f in self._frames]) if len(self._frames) >= 4 else None
         scores = self.lib.match(seq) if seq is not None else {}
+        self.scores = scores
 
         out: dict[str, float] = {}
         for name, score in scores.items():
             g = self.lib.gestures.get(name)
-            thr = g.threshold if g else 0.9
-            if score >= thr and name not in self._fired:
-                self._fired.add(name)
-                out[name] = score
-            elif score < thr * 0.7:
-                self._fired.discard(name)
-            out.setdefault(name, 0.0)
-        # Expose continuous similarity too, for UI feedback and analog use.
-        for name, score in scores.items():
-            out[name] = max(out.get(name, 0.0), score if name in self._fired else 0.0)
+            thr = g.threshold if g else 0.75
+
+            # Re-arm only once the motion has genuinely stopped matching.
+            if name in self._disarmed:
+                if score < thr * 0.7:
+                    self._disarmed.discard(name)
+                    self._hold_until.pop(name, None)
+                out[name] = 1.0 if self._hold_until.get(name, 0.0) > ts else 0.0
+                continue
+
+            if score >= thr:
+                self._disarmed.add(name)
+                self._hold_until[name] = ts + self.pulse
+                out[name] = 1.0
+                continue
+
+            out[name] = 0.0
         return out
 
     def reset(self) -> None:
         self._frames.clear()
-        self._fired.clear()
+        self._hold_until.clear()
+        self._disarmed.clear()
+        self.scores = {}
