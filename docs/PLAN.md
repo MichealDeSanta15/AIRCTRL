@@ -20,9 +20,10 @@ document is the engineering spec and build log.
 
 **Deviations from the plan, and why:**
 
-1. **Inference is ~40 ms, not ≤35 ms.** Pose lite plus two hands on a 6-core CPU. Still
+1. **Inference is ~48 ms, not ≤35 ms.** Pose lite plus two hands on a 6-core CPU. Still
    inside the latency target because the mapping thread runs at 60 Hz independently of
    inference, so a slow frame degrades tracking resolution, never input responsiveness.
+   Capture itself reaches 68–79 fps once MJPG is negotiated before the resolution.
 2. **Hand detection runs on a pose-derived ROI with a rate-limited full-frame fallback.**
    The plan assumed the ROI would always work; it does not, because a slightly wrong
    pose crops the hands out of frame.
@@ -37,8 +38,8 @@ document is the engineering spec and build log.
    assert both directions.
 
 **Verified on real hardware:** ViGEm virtual pad enumerated and visible via XInput,
-SendInput keys confirmed down/up through `GetAsyncKeyState`, pose detected in 86 % of
-frames at 34–48 fps capture.
+SendInput keys confirmed down/up through `GetAsyncKeyState`, pose detected in 100 % of
+frames at 68–79 fps capture, and the packaged `.exe` passes its full self-check.
 
 ---
 

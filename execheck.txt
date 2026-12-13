@@ -2,7 +2,7 @@
 [ok]   model pose_landmarker_lite.task (5.8 MB)
 [ok]   model hand_landmarker.task (7.8 MB)
 [ok]   mediapipe 1.4.0
-[fail] tracker failed to initialise: [WinError 2] The system cannot find the file specified: 'Z:\\Airctrl\\build\\MAIN~1.DIS\\mediapipe\\tasks\\c'
+[ok]   pose + hand landmarkers constructed
 [ok]   vigem: virtual Xbox 360 pad ready
 [ok]   xinput readback: pad visible
 [ok]   sendinput fallback available
@@ -12,4 +12,4 @@
 [ok]   profile silenthill2.yaml
 [ok]   profile tekken8.yaml
 
-Some checks FAILED — see above.
+All checks passed.

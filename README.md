@@ -204,10 +204,14 @@ powershell -File scripts\build_exe.ps1           # single .exe via Nuitka
 
 | Metric | Value |
 |---|---|
-| Capture | 34–48 fps |
-| Inference (pose lite + hands) | 40 ms median, 48 ms p95 |
-| Motion → virtual pad | 21 ms median, 42 ms p95 |
-| Pose detection | 86 % of frames |
+| Capture | 68–79 fps |
+| Inference (pose lite + hands) | 48 ms median, 58 ms p95 |
+| Motion → virtual pad | 20 ms median, 57 ms p95 |
+| Pose detection | 100 % of frames |
+
+Inference is decoupled from output: the mapping thread ticks at 60 Hz on the newest
+available frame, so a slow inference frame reduces tracking resolution rather than
+input responsiveness.
 
 **Not built yet:** head/eye tracking, multi-camera, automatic game detection, neural
 per-user training, voice control. These are deliberately out of scope until the core is
