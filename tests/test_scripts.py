@@ -28,7 +28,17 @@ def ps_files() -> list[Path]:
 
 def test_scripts_directory_has_the_expected_scripts():
     names = {p.name for p in ps_files()}
-    assert {"setup.ps1", "build_exe.ps1", "install_vigem.ps1"} <= names
+    assert {"setup.ps1", "build_exe.ps1", "install_vigem.ps1", "verify_build.ps1"} <= names
+
+
+def test_verify_script_checks_the_native_libraries():
+    """A build can pass its own self-check and still lack a DLL the code loads lazily,
+    so the verifier checks the packaged files directly too."""
+    active = _active_lines(SCRIPTS / "verify_build.ps1")
+    assert "libmediapipe.dll" in active
+    assert "ViGEmClient.dll" in active
+    assert "--check" in active, "must call the app's own self-check"
+    assert "GUI launch" in active or "HasExited" in active, "must prove the app stays up"
 
 
 @pytest.mark.parametrize("path", ps_files(), ids=lambda p: p.name)
