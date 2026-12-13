@@ -1,0 +1,15 @@
+[info] root: C:\Users\Harvinder Pal Singh\AppData\Local\Temp\onefile_22424_530416_u9A5QgTPO2c
+[ok]   model pose_landmarker_lite.task (5.8 MB)
+[ok]   model hand_landmarker.task (7.8 MB)
+[ok]   mediapipe 1.4.0
+[ok]   pose + hand landmarkers constructed
+[ok]   vigem: virtual Xbox 360 pad ready
+[ok]   xinput readback: pad visible
+[ok]   sendinput fallback available
+[ok]   cameras: 0 (640x480), 1 (640x480)
+[ok]   profile cod.yaml
+[ok]   profile default.yaml
+[ok]   profile silenthill2.yaml
+[ok]   profile tekken8.yaml
+
+All checks passed.

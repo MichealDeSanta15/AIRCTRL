@@ -45,6 +45,54 @@ def test_data_dir_is_writable():
     probe.unlink()
 
 
+def test_data_dir_is_stable_for_frozen_builds(tmp_path, monkeypatch):
+    """A one-file build extracts to a fresh temp dir every launch, so state written
+    beside profiles/ would vanish. Frozen builds must use a stable user directory."""
+    local = tmp_path / "LocalAppData"
+    local.mkdir()
+    monkeypatch.setenv("LOCALAPPDATA", str(local))
+    monkeypatch.delenv("AIRCTRL_DATA", raising=False)
+    monkeypatch.setattr(paths, "is_frozen", lambda: True)
+
+    first = paths.data_dir()
+    second = paths.data_dir()
+    assert first == second
+    assert first == local / "AIRCTRL"
+    assert first.is_dir()
+    # Explicitly not inside a temp extraction directory.
+    assert "onefile_" not in str(first)
+
+
+def test_data_dir_ignores_extraction_dir_when_frozen(tmp_path, monkeypatch):
+    """Regression guard: data_dir used to resolve through find_root(), which in a one-file
+    build is the temp extraction directory."""
+    local = tmp_path / "LocalAppData"
+    local.mkdir()
+    monkeypatch.setenv("LOCALAPPDATA", str(local))
+    monkeypatch.delenv("AIRCTRL_DATA", raising=False)
+    monkeypatch.setattr(paths, "is_frozen", lambda: True)
+    monkeypatch.setattr(paths, "find_root", lambda: tmp_path / "onefile_1234_abcdef")
+
+    path = paths.data_dir()
+    assert "onefile_" not in str(path)
+    assert path.parent == local
+
+
+def test_source_runs_keep_state_in_the_repo(monkeypatch):
+    """Development should not scatter files into AppData."""
+    monkeypatch.delenv("AIRCTRL_DATA", raising=False)
+    monkeypatch.setattr(paths, "is_frozen", lambda: False)
+    assert paths.data_dir().name == "data"
+
+
+def test_is_frozen_detects_python_vs_bundle(monkeypatch):
+    monkeypatch.setattr(paths.sys, "executable", r"C:\Python312\python.exe")
+    assert paths.is_frozen() is False
+
+    monkeypatch.setattr(paths.sys, "executable", r"C:\Games\AIRCTRL\AIRCTRL.exe")
+    assert paths.is_frozen() is True
+
+
 def test_data_dir_honours_environment_override(tmp_path, monkeypatch):
     """Deployment needs to redirect writable state off a read-only install dir."""
     target = tmp_path / "custom"

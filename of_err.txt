@@ -1,0 +1,4 @@
+Exception ignored in: <compiled_function VBus.__del__ at 0x0000020A5161B640>
+Traceback (most recent call last):
+  File "C:\Users\HARVIN~1\AppData\Local\Temp\onefile_22424_530416_u9A5QgTPO2c\vgamepad\win\virtual_gamepad.py", line 33, in __del__
+AttributeError: 'NoneType' object has no attribute 'vigem_disconnect'

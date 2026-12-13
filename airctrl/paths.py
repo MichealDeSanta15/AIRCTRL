@@ -71,25 +71,43 @@ def profiles_dir() -> Path:
     return find_dir("profiles")
 
 
+def is_frozen() -> bool:
+    """True when running from a compiled build rather than a Python interpreter.
+
+    Detection is by executable name rather than by a flag because the flag differs
+    between packagers, and getting this wrong silently sends user data somewhere
+    temporary.
+    """
+    exe = getattr(sys, "executable", "") or ""
+    return Path(exe).name.lower() not in ("python.exe", "pythonw.exe", "python3.exe", "")
+
+
 def data_dir() -> Path:
-    """Writable state. Must never be inside a read-only install directory."""
+    """Writable user state: calibration, recorded gestures, logs.
+
+    Must be stable across launches. This is subtle in a one-file build: Nuitka extracts
+    the bundle to a fresh temp directory every run, so anything written next to
+    `profiles/` would vanish between sessions — the user would re-calibrate forever and
+    never know why. Frozen builds therefore use %LOCALAPPDATA%, and source runs keep
+    their state inside the repo so development is predictable.
+    """
     override = os.environ.get("AIRCTRL_DATA")
     if override:
         path = Path(override)
         path.mkdir(parents=True, exist_ok=True)
         return path
 
-    root = find_root()
-    path = root / "data"
+    if is_frozen():
+        base = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
+        path = Path(base) / "AIRCTRL"
+        path.mkdir(parents=True, exist_ok=True)
+        return path
+
+    path = find_root() / "data"
     try:
         path.mkdir(parents=True, exist_ok=True)
         return path
     except OSError:
-        # Frozen build on a read-only volume: fall back to the user profile.
         fallback = Path.home() / ".airctrl"
         fallback.mkdir(parents=True, exist_ok=True)
         return fallback
-
-
-def is_frozen() -> bool:
-    return bool(getattr(sys, "frozen", False)) or "__compiled__" in globals()
