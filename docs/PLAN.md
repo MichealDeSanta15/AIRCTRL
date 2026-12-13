@@ -148,7 +148,9 @@ Inference is decoupled from mapping so a slow frame degrades tracking, never inp
 | `body.speed` | 0..1 | cadence mapped to calibrated walk→sprint band |
 | `body.stance` | −1..1 | ankle span vs shoulder span (sidestep / wide stance) |
 | `body.bounce` | 0..1 | hip vertical oscillation amplitude |
-| `hand.L.grip` / `hand.R.grip` | 0..1 | mean finger flexion (4 fingers) |
+| `body.L/R.arm_ext` | 0..1 | elbow extension per side (guard vs swing) |
+| `body.L/R.wrist_speed` | 0..2 | normalised wrist speed per side |
+| `hand.X.grip` | 0..1 | mean finger flexion (4 fingers) |
 | `hand.L.pinch` / `hand.R.pinch` | 0..1 | thumb-tip↔index-tip distance, calibrated |
 | `hand.X.pose` | enum | open / fist / point / gun / pinch |
 | `hand.X.trigger` | 0..1 | thumb-tip depression relative to gun pose baseline |
