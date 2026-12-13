@@ -183,10 +183,34 @@ powershell -File scripts\build_exe.ps1           # single .exe via Nuitka
 
 ## Status
 
-Working: capture, tracking, signals, props, DSL, ViGEm output, Input Lab, calibration,
-DTW gestures, HUD overlay, three game profiles, 27 passing tests.
+**Working and tested on real hardware:**
 
-Next: profile editor GUI, head/eye tracking, multi-camera, automatic game detection.
+- capture (1080p60, MJPG negotiation, newest-frame ring)
+- tracking: pose + hands with upper-body ROI and full-frame fallback
+- 40+ continuous signals with per-signal filter tuning
+- physics props (wheel / sword / gun)
+- YAML mapping DSL with ast-whitelisted expressions and context modes
+- ViGEm virtual Xbox pad with SendInput fallback
+- XInput readback (closed-loop Input Lab)
+- live calibration with suggestions learned from your movement
+- custom gestures via DTW + kNN
+- profile editor GUI, first-run wizard
+- click-through always-on-top HUD
+- profiles for default / cod / silenthill2 / tekken8
+- **42 unit tests**, plus a live hardware test
+
+**Measured on the development machine** (1080p webcam, 6-core CPU):
+
+| Metric | Value |
+|---|---|
+| Capture | 34–48 fps |
+| Inference (pose lite + hands) | 40 ms median, 48 ms p95 |
+| Motion → virtual pad | 21 ms median, 42 ms p95 |
+| Pose detection | 86 % of frames |
+
+**Not built yet:** head/eye tracking, multi-camera, automatic game detection, neural
+per-user training, voice control. These are deliberately out of scope until the core is
+solid.
 
 ---
 

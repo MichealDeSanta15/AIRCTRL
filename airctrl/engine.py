@@ -121,6 +121,14 @@ class Engine:
     def start(self) -> None:
         if self._running.is_set():
             return
+        # A previous stop() closed the backend, and a closed backend silently drops
+        # every input. Recreate it on start so Stop → Start actually works.
+        if getattr(self.backend, "_pad", None) is None and self.backend.name != "null":
+            try:
+                self.backend.close()
+            except Exception:  # noqa: BLE001
+                pass
+            self.backend = create_backend(self.cfg.backend)
         self.capture = Capture(
             self.cfg.camera_index,
             self.cfg.width,

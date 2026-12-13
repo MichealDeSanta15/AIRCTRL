@@ -125,7 +125,14 @@ def _to_i16(v: float) -> int:
 
 
 def _to_u8(v: float) -> int:
-    return int(max(0, min(255, round(abs(v) * 255))))
+    """Convert a trigger value to a byte.
+
+    Deliberately does NOT use abs(). An earlier version did, which meant a negative
+    value became a *fully depressed trigger* — so any pipeline bug upstream would turn
+    "brake released" into "brake slammed". Negative input is clamped to 0 here as a
+    second line of defence, because this is the last function before the driver.
+    """
+    return int(max(0, min(255, round(v * 255))))
 
 
 # --------------------------------------------------------------------- SendInput
