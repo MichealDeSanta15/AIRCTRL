@@ -6,6 +6,7 @@ F10 is the default panic because almost no game binds it.
 """
 from __future__ import annotations
 
+import contextlib
 import ctypes
 import ctypes.wintypes as wt
 import threading
@@ -57,10 +58,10 @@ class HotkeyThread(threading.Thread):
         self._ids: dict[int, str] = {}
 
     def run(self) -> None:
-        try:
+        # A dead hotkey thread must never take the app down with it: worst case the
+        # panic key stops working, and the UI still has a panic button.
+        with contextlib.suppress(Exception):
             self._pump()
-        except Exception:  # noqa: BLE001 - a dead hotkey thread must not kill the app
-            pass
 
     def _pump(self) -> None:
         # Thread-local message queue.
@@ -78,10 +79,8 @@ class HotkeyThread(threading.Thread):
                     name = self._ids.get(int(msg.wParam))
                     cb = self.callbacks.get(name or "")
                     if cb:
-                        try:
+                        with contextlib.suppress(Exception):
                             cb()
-                        except Exception:  # noqa: BLE001
-                            pass
             else:
                 threading.Event().wait(0.01)
 

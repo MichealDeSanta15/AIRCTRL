@@ -155,7 +155,7 @@ class StepDetector:
         emit thirty steps a second.
     """
 
-    __slots__ = ("rise", "fall", "min_history", "events", "last_t", "_up", "_floor")
+    __slots__ = ("_floor", "_up", "events", "fall", "last_t", "min_history", "rise")
 
     def __init__(self, rise: float = 0.18, fall: float = 0.07, history: int = 45):
         self.rise = rise

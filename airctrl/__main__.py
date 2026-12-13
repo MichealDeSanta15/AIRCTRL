@@ -38,7 +38,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.check:
         return _check()
 
-    from .engine import EngineConfig, Engine
+    from .engine import Engine, EngineConfig
     from .mapping import Profile
 
     profile_path = ROOT / "profiles" / f"{args.profile}.yaml"
@@ -47,7 +47,7 @@ def main(argv: list[str] | None = None) -> int:
     except FileNotFoundError:
         print(f"profile not found: {profile_path}", file=sys.stderr)
         return 2
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         print(f"profile invalid: {exc}", file=sys.stderr)
         return 2
 
@@ -97,7 +97,7 @@ def main(argv: list[str] | None = None) -> int:
         engine.start()
         engine.resume()
         win.btn_start.setText("Stop")
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         print(f"engine failed to start: {exc}", file=sys.stderr)
 
     code = app.exec()
@@ -119,7 +119,7 @@ def _check() -> int:
             ok = False
 
     try:
-        import mediapipe  # noqa: F401
+        import mediapipe
 
         print(f"[ok]   mediapipe {mediapipe.__version__}")
     except ImportError:
@@ -142,7 +142,7 @@ def _check() -> int:
             b.close()
         else:
             print(f"[warn] vigem: {b.status} — will fall back to SendInput")
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         print(f"[warn] vigem check failed: {exc}")
 
     from .capture import list_cameras

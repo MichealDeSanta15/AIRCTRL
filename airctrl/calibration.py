@@ -41,7 +41,7 @@ class Calibration:
     # ------------------------------------------------------------------ io
 
     @classmethod
-    def load(cls, path: Path) -> "Calibration":
+    def load(cls, path: Path) -> Calibration:
         try:
             raw = json.loads(Path(path).read_text(encoding="utf-8"))
             known = {k: v for k, v in raw.items() if k in cls.__dataclass_fields__}
@@ -55,7 +55,7 @@ class Calibration:
         self.updated = time.time()
         p.write_text(json.dumps(asdict(self), indent=2), encoding="utf-8")
 
-    def merged(self, **overrides: float) -> "Calibration":
+    def merged(self, **overrides: float) -> Calibration:
         return Calibration(**{**asdict(self), **overrides})
 
 
@@ -81,7 +81,7 @@ class AutoCalibrator:
         if not vals:
             return 0.0
         s = sorted(vals)
-        i = min(len(s) - 1, max(0, int(round(p * (len(s) - 1)))))
+        i = min(len(s) - 1, max(0, round(p * (len(s) - 1))))
         return s[i]
 
     def observe(self, feats: dict[str, float]) -> None:

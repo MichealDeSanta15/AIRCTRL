@@ -12,6 +12,7 @@ Filtering policy per signal is declared, not hardcoded:
 """
 from __future__ import annotations
 
+import time as _time
 from dataclasses import dataclass
 
 from .calibration import Calibration
@@ -70,12 +71,13 @@ class SignalBus:
     def snapshot(self) -> dict[str, float]:
         return {k: v.value for k, v in self.values.items()}
 
+    def confidences(self) -> dict[str, float]:
+        return {k: v.conf for k, v in self.values.items()}
+
     def reset_filters(self) -> None:
         for f in self._filters.values():
             f.reset()
 
-
-import time as _time
 
 _T0 = _time.perf_counter()
 

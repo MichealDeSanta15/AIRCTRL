@@ -15,9 +15,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from airctrl.engine import Engine, EngineConfig  # noqa: E402
-from airctrl.input_backend import XInputReader  # noqa: E402
-from airctrl.mapping import Profile  # noqa: E402
+from airctrl.engine import Engine, EngineConfig
+from airctrl.input_backend import XInputReader
+from airctrl.mapping import Profile
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -42,7 +42,7 @@ def main() -> int:
     hands_seen = 0
 
     print("\nsampling for 6 seconds — move around in front of the camera...\n")
-    for i in range(60):
+    for _i in range(60):
         snap = engine.snapshot()
         if snap.state is not None and snap.state.infer_ms > 0:
             infer.append(snap.state.infer_ms)

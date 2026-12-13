@@ -44,7 +44,7 @@ def fetch(force: bool = False) -> int:
                         sys.stdout.flush()
             tmp.replace(out)
             print(f"\n[ok]   {name} ({out.stat().st_size / 1e6:.1f} MB)")
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             print(f"\n[fail] {name}: {exc}")
             rc = 1
     return rc

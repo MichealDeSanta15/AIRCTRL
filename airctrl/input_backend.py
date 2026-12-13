@@ -17,7 +17,7 @@ from __future__ import annotations
 import ctypes
 import ctypes.wintypes as wt
 import time
-from typing import Protocol
+from typing import ClassVar, Protocol
 
 from .types import VirtualPad
 
@@ -42,7 +42,7 @@ class ViGEmBackend:
     name = "vigem"
     analog = True
 
-    _BUTTON_ATTR = {
+    _BUTTON_ATTR: ClassVar[dict[str, str]] = {
         "pad.a": "XUSB_GAMEPAD_A",
         "pad.b": "XUSB_GAMEPAD_B",
         "pad.x": "XUSB_GAMEPAD_X",
@@ -75,7 +75,7 @@ class ViGEmBackend:
             self._vg = vg
             self._status = "virtual Xbox 360 pad ready"
             return True
-        except Exception as exc:  # noqa: BLE001 - driver missing raises various types
+        except Exception as exc:
             self._status = f"ViGEmBus driver unavailable ({exc.__class__.__name__})"
             self._pad = None
             return False
@@ -111,7 +111,7 @@ class ViGEmBackend:
                 self.neutral()
                 self._pad.reset()
                 self._pad.update()
-            except Exception:  # noqa: BLE001
+            except Exception:
                 pass
             self._pad = None
 
@@ -291,7 +291,7 @@ def create_backend(prefer: str = "vigem") -> InputBackend:
         try:
             if b.open():
                 return b
-        except Exception:  # noqa: BLE001
+        except Exception:
             continue
     return NullBackend()
 

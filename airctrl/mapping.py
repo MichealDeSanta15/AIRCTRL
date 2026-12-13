@@ -63,9 +63,10 @@ def _validate(tree: ast.AST) -> None:
                 raise ProfileError("disallowed name")
             if n.id not in _ALLOWED_FUNCS and n.id != "signals":
                 raise ProfileError(f"unknown name {n.id!r}")
-        if isinstance(n, ast.Call):
-            if not isinstance(n.func, ast.Name) or n.func.id not in _ALLOWED_FUNCS:
-                raise ProfileError("only abs/min/max/round/active may be called")
+        if isinstance(n, ast.Call) and (
+            not isinstance(n.func, ast.Name) or n.func.id not in _ALLOWED_FUNCS
+        ):
+            raise ProfileError("only abs/min/max/round/active may be called")
 
 
 class _SignalsProxy(dict):
@@ -96,7 +97,7 @@ def compile_expr(expr: str, valid_signals: set[str] | None = None) -> ast.Expres
 
 
 class CompiledExpr:
-    __slots__ = ("tree", "code", "src")
+    __slots__ = ("code", "src", "tree")
 
     def __init__(self, expr: str, valid_signals: set[str] | None = None):
         self.tree = compile_expr(expr, valid_signals)
@@ -110,8 +111,10 @@ class CompiledExpr:
             **{k: v for k, v in _ALLOWED_FUNCS.items() if v is not None},
         }
         try:
-            return bool(eval(self.code, {"__builtins__": {}}, ns))  # noqa: S307
-        except Exception:  # noqa: BLE001 - a broken expression must never kill input
+            return bool(eval(self.code, {"__builtins__": {}}, ns))
+        except Exception:
+            # A broken expression must never kill input: fall through to "did not fire"
+            # rather than letting the mapper thread die mid-game.
             return False
 
 
@@ -174,7 +177,7 @@ class Profile:
     # ---------------------------------------------------------------- parsing
 
     @classmethod
-    def from_dict(cls, raw: dict) -> "Profile":
+    def from_dict(cls, raw: dict) -> Profile:
         if not isinstance(raw, dict):
             raise ProfileError("profile root must be a mapping")
 
@@ -254,7 +257,7 @@ class Profile:
         )
 
     @classmethod
-    def load(cls, path: Path | str) -> "Profile":
+    def load(cls, path: Path | str) -> Profile:
         p = Path(path)
         raw = yaml.safe_load(p.read_text(encoding="utf-8")) or {}
         prof = cls.from_dict(raw)
@@ -263,7 +266,7 @@ class Profile:
 
     # ---------------------------------------------------------------- compile
 
-    def compile(self, valid_signals: set[str] | None = None) -> "Profile":
+    def compile(self, valid_signals: set[str] | None = None) -> Profile:
         """Resolve every expression once. Call after loading and after any edit."""
         for b in self.buttons:
             b.when = b.when  # normalised in from_dict

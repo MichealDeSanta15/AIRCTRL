@@ -12,7 +12,7 @@ import math
 class OneEuro:
     """1€ filter for a scalar."""
 
-    __slots__ = ("min_cutoff", "beta", "d_cutoff", "_x", "_dx", "_t")
+    __slots__ = ("_dx", "_t", "_x", "beta", "d_cutoff", "min_cutoff")
 
     def __init__(self, min_cutoff: float = 1.2, beta: float = 0.08, d_cutoff: float = 2.0):
         self.min_cutoff = min_cutoff
@@ -61,7 +61,7 @@ class OneEuro:
 class Ema:
     """Plain exponential moving average, used for confidence and display only."""
 
-    __slots__ = ("alpha", "_v")
+    __slots__ = ("_v", "alpha")
 
     def __init__(self, alpha: float = 0.3):
         self.alpha = alpha
@@ -86,7 +86,7 @@ class Extrapolator:
     last known velocity so the pad never snaps to centre mid-swing.
     """
 
-    __slots__ = ("horizon", "max_lead", "_last", "_v")
+    __slots__ = ("_last", "_v", "horizon", "max_lead")
 
     def __init__(self, horizon: float = 0.035, max_lead: float = 0.25):
         self.horizon = horizon

@@ -43,7 +43,7 @@ class SignalBar(QWidget):
         self.conf = conf
         self.update()
 
-    def paintEvent(self, _event) -> None:  # noqa: N802
+    def paintEvent(self, _event) -> None:
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         w, h = self.width(), self.height()
@@ -115,7 +115,7 @@ class PadView(QWidget):
         self.os_pad = os_pad
         self.update()
 
-    def paintEvent(self, _event) -> None:  # noqa: N802
+    def paintEvent(self, _event) -> None:
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
 
@@ -153,7 +153,7 @@ class PadView(QWidget):
     # ---------------------------------------------------------------- drawing
 
     def _draw(self, p: QPainter) -> None:
-        W, H = self.LOGICAL_W, self.LOGICAL_H
+        W = self.LOGICAL_W
         lt = getattr(self.pad, "lt", 0.0) if self.pad else 0.0
         rt = getattr(self.pad, "rt", 0.0) if self.pad else 0.0
         lx = getattr(self.pad, "left_x", 0.0) if self.pad else 0.0
@@ -257,7 +257,7 @@ class Sparkline(QWidget):
             if name in self.buf:
                 self.buf[name].append(val)
 
-    def paintEvent(self, _event) -> None:  # noqa: N802
+    def paintEvent(self, _event) -> None:
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         w, h = self.width(), self.height()
@@ -303,7 +303,7 @@ class ConfidenceDot(QWidget):
             self.state = value
             self.update()
 
-    def paintEvent(self, _event) -> None:  # noqa: N802
+    def paintEvent(self, _event) -> None:
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         col = GOOD if self.state > 0.66 else WARN if self.state > 0.33 else BAD

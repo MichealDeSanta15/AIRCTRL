@@ -20,8 +20,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from airctrl.tracker import Tracker  # noqa: E402
-
+from airctrl.tracker import Tracker
 
 # --------------------------------------------------------------------- fakes
 

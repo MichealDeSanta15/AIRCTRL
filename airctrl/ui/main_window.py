@@ -99,7 +99,7 @@ class VideoView(QLabel):
 
 
 class DashboardTab(QWidget):
-    def __init__(self, engine: Engine, window: "MainWindow"):
+    def __init__(self, engine: Engine, window: MainWindow):
         super().__init__()
         self.engine = engine
         self.window = window
@@ -193,7 +193,7 @@ class DashboardTab(QWidget):
             self.video.set_frame(draw_skeleton(snap.state.frame, snap.state, mirror=self.engine.cfg.mirror))
 
         for name, bar in self.bars.items():
-            bar.set_value(snap.signals.get(name, 0.0), snap.signals.get(f"{name.split('.')[0]}.conf", 1.0))
+            bar.set_value(snap.signals.get(name, 0.0), snap.confidences.get(name, 1.0))
 
         os_pad = None
         if self.xinput.available:
@@ -213,7 +213,7 @@ class DashboardTab(QWidget):
 class CalibrationTab(QWidget):
     """Sensor range + thresholds, with auto-calibration suggestions applied by the user."""
 
-    def __init__(self, engine: Engine, window: "MainWindow"):
+    def __init__(self, engine: Engine, window: MainWindow):
         super().__init__()
         self.engine = engine
         self.window = window
@@ -343,7 +343,7 @@ class CalibrationTab(QWidget):
 
 
 class ProfileTab(QWidget):
-    def __init__(self, engine: Engine, window: "MainWindow"):
+    def __init__(self, engine: Engine, window: MainWindow):
         super().__init__()
         self.engine = engine
         self.window = window
@@ -356,6 +356,9 @@ class ProfileTab(QWidget):
         t.setObjectName("h1")
         top.addWidget(t)
         top.addStretch(1)
+        self.btn_edit = QPushButton("Edit mappings…")
+        self.btn_edit.clicked.connect(self.open_editor)
+        top.addWidget(self.btn_edit)
         self.btn_reload = QPushButton("Reload")
         self.btn_reload.clicked.connect(self.populate)
         top.addWidget(self.btn_reload)
@@ -419,6 +422,23 @@ class ProfileTab(QWidget):
         if self.list.count() and self.list.currentItem() is None:
             self.list.setCurrentRow(0)
 
+    def open_editor(self) -> None:
+        """Open the mapping editor in a dialog, and pick up any edits on close."""
+        from PySide6.QtWidgets import QDialog
+
+        from .profile_editor import ProfileEditor
+
+        dlg = QDialog(self)
+        dlg.setWindowTitle("Profile editor")
+        dlg.resize(980, 620)
+        layout = QVBoxLayout(dlg)
+        layout.setContentsMargins(0, 0, 0, 0)
+        editor = ProfileEditor(PROFILES_DIR, on_saved=lambda p: self.window.flash(f"Saved {p.name}"))
+        layout.addWidget(editor)
+        dlg.exec()
+        self.populate()
+        self.window.flash("Profiles reloaded")
+
     def _preview(self, *_args) -> None:
         item = self.list.currentItem()
         if item is None:
@@ -426,7 +446,7 @@ class ProfileTab(QWidget):
         path = Path(item.data(Qt.ItemDataRole.UserRole))
         try:
             prof = Profile.load(path)
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             self.lbl_name.setText(item.text())
             self.lbl_desc.setText("")
             self.lbl_counts.setText("INVALID")
@@ -462,7 +482,7 @@ class ProfileTab(QWidget):
             return
         try:
             prof = Profile.load(Path(item.data(Qt.ItemDataRole.UserRole)))
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             QMessageBox.critical(self, "Cannot load profile", str(exc))
             return
         problems = prof.validate()
@@ -473,7 +493,7 @@ class ProfileTab(QWidget):
 
 
 class GestureTab(QWidget):
-    def __init__(self, engine: Engine, window: "MainWindow"):
+    def __init__(self, engine: Engine, window: MainWindow):
         super().__init__()
         self.engine = engine
         self.window = window
@@ -671,7 +691,7 @@ class MainWindow(QWidget):
         else:
             try:
                 self.engine.start()
-            except Exception as exc:  # noqa: BLE001
+            except Exception as exc:
                 QMessageBox.critical(self, "Cannot start", str(exc))
                 return
             self.engine.resume()
@@ -688,7 +708,7 @@ class MainWindow(QWidget):
     def _tick(self) -> None:
         try:
             snap = self.engine.snapshot()
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             self.status.setText(f"snapshot error: {exc}")
             return
 

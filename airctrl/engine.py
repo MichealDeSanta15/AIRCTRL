@@ -16,6 +16,7 @@ input keeps running on the newest state instead of freezing mid-movement.
 """
 from __future__ import annotations
 
+import contextlib
 import threading
 import time
 from dataclasses import dataclass, field
@@ -61,6 +62,7 @@ class Snapshot:
     frame: np.ndarray | None = None
     state: FrameState | None = None
     signals: dict[str, float] = field(default_factory=dict)
+    confidences: dict[str, float] = field(default_factory=dict)
     pad: VirtualPad = field(default_factory=VirtualPad)
     feats: dict[str, float] = field(default_factory=dict)
     infer_ms: float = 0.0
@@ -154,16 +156,14 @@ class Engine:
         try:
             self.backend.neutral()
             self.backend.close()
-        except Exception:  # noqa: BLE001
+        except Exception:
             pass
 
     def panic(self) -> None:
         """Neutralise output immediately. Bound to a global hotkey."""
         self._panic.set()
-        try:
+        with contextlib.suppress(Exception):
             self.backend.neutral()
-        except Exception:  # noqa: BLE001
-            pass
         self.enabled = False
 
     def resume(self) -> None:
@@ -187,7 +187,7 @@ class Engine:
             last_seq = seq
             try:
                 state = self.tracker.process(frame, ts)
-            except Exception as exc:  # noqa: BLE001
+            except Exception as exc:
                 self._last_error = f"tracker: {exc}"
                 time.sleep(0.01)
                 continue
@@ -200,7 +200,6 @@ class Engine:
         period = 1.0 / self.cfg.map_hz
         next_t = time.perf_counter()
         hz_ema = 0.0
-        last_state_seq = -1
         dt = period
 
         while self._running.is_set():
@@ -240,12 +239,12 @@ class Engine:
                     self.backend.send(pad)
                 else:
                     self.backend.neutral()
-            except Exception as exc:  # noqa: BLE001 - never let a mapper bug kill input
+            except Exception as exc:
+                # A mapper bug must never kill input: report it, neutralise the pad so
+                # the game isn't stuck holding a button, and carry on next tick.
                 self._last_error = f"mapper: {exc}"
-                try:
+                with contextlib.suppress(Exception):
                     self.backend.neutral()
-                except Exception:  # noqa: BLE001
-                    pass
                 pad = VirtualPad()
                 feats = {}
                 sig = {}
@@ -256,8 +255,6 @@ class Engine:
                 self._feats = feats
                 self._map_hz = hz_ema
                 self._latency = (now - state_ts) * 1000.0
-
-            last_state_seq = state.seq
 
     # ------------------------------------------------------------------ UI
 
@@ -272,6 +269,7 @@ class Engine:
             frame=state.frame if state else None,
             state=state,
             signals=self.bus.snapshot(),
+            confidences=self.bus.confidences(),
             pad=pad,
             feats=feats,
             infer_ms=state.infer_ms if state else 0.0,

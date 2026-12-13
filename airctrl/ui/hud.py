@@ -96,7 +96,7 @@ class HudOverlay(QWidget):
             y = geo.top() + 24
         self.setGeometry(x, y, w, h)
 
-    def showEvent(self, event) -> None:  # noqa: N802
+    def showEvent(self, event) -> None:
         super().showEvent(event)
         self._make_click_through()
         hwnd = int(self.winId())
@@ -113,7 +113,7 @@ class HudOverlay(QWidget):
 
     # ------------------------------------------------------------------ paint
 
-    def paintEvent(self, _event) -> None:  # noqa: N802
+    def paintEvent(self, _event) -> None:
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         s = self.scale

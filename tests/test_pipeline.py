@@ -13,11 +13,11 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from airctrl.features import FeatureBuilder  # noqa: E402
-from airctrl.filters import OneEuro  # noqa: E402
-from airctrl.mapping import MappingRuntime, Profile  # noqa: E402
-from airctrl.signals import SignalBus, SignalEngine  # noqa: E402
-from airctrl.types import FrameState, Hand  # noqa: E402
+from airctrl.features import FeatureBuilder
+from airctrl.filters import OneEuro
+from airctrl.mapping import MappingRuntime, Profile
+from airctrl.signals import SignalBus, SignalEngine
+from airctrl.types import FrameState, Hand
 
 PROFILES = Path(__file__).resolve().parent.parent / "profiles"
 
@@ -206,7 +206,7 @@ def test_mapping_button_cooldown():
     rt = MappingRuntime(prof, 60)
     presses = 0
     prev = 0.0
-    for i in range(60):  # 1 second of a solid hold
+    for _i in range(60):  # 1 second of a solid hold
         pad = rt.tick({"sig": 1.0}, 1 / 60)
         if "pad.a" in pad.buttons and prev == 0.0:
             presses += 1

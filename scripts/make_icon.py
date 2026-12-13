@@ -55,7 +55,7 @@ def draw_icon(size: int = 512) -> Image.Image:
     # Motion arc: two sweeping chevrons suggesting captured movement
     arc_r = s * 0.31
     w = int(s * 0.035)
-    for k, (start, end, col) in enumerate(
+    for _k, (start, end, col) in enumerate(
         [(-155, -20, (*ACCENT, 210)), (-10, 125, (*ACCENT_HI, 235))]
     ):
         box = [cx - arc_r, cy - arc_r, cx + arc_r, cy + arc_r]

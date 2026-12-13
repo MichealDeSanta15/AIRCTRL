@@ -25,8 +25,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .types import FINGER_CHAINS, INDEX_MCP, MIDDLE_MCP, PINKY_MCP, WRIST, Hand
-
+from .types import MIDDLE_MCP, WRIST, Hand
 
 # --------------------------------------------------------------------------- frame
 
@@ -122,7 +121,7 @@ class Gesture:
         }
 
     @classmethod
-    def from_json(cls, raw: dict) -> "Gesture":
+    def from_json(cls, raw: dict) -> Gesture:
         return cls(
             name=str(raw["name"]),
             threshold=float(raw.get("threshold", 0.9)),
