@@ -9,10 +9,22 @@
 
 ## 1. Create the environment
 
+The easy path — does everything below and runs the tests:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\setup.ps1
+```
+
+Or manually. Note the **two separate installs**: a single `pip install` of everything at
+once does not resolve (PySide6's pinned `shiboken6` conflicts with the resolver), so
+install MediaPipe first and Qt second.
+
 ```powershell
 python -m venv .venv
 .venv\Scripts\python.exe -m pip install --upgrade pip
-.venv\Scripts\python.exe -m pip install mediapipe PySide6 opencv-python numpy PyYAML vgamepad pydantic
+
+.venv\Scripts\python.exe -m pip install mediapipe
+.venv\Scripts\python.exe -m pip install PySide6 PyYAML vgamepad pydantic
 .venv\Scripts\python.exe -m pip install pytest
 ```
 
@@ -138,5 +150,12 @@ Two packaging details that will bite anyone modifying this:
 After building, always run the exe rather than trusting the build log:
 
 ```powershell
-build\main.dist\AIRCTRL.exe --check
+build\AIRCTRL.exe --check
+```
+
+Or use the verifier, which also proves the GUI stays up and that every lazily-loaded
+DLL is actually present:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\verify_build.ps1
 ```

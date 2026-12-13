@@ -176,7 +176,7 @@ airctrl/
 ## Development
 
 ```powershell
-.venv\Scripts\python.exe -m pytest tests -q      # 111 unit tests, no hardware needed
+.venv\Scripts\python.exe -m pytest tests -q      # 113 unit tests, no hardware needed
 .venv\Scripts\python.exe tests\test_live.py      # end-to-end, needs camera + driver
 .venv\Scripts\python.exe -m airctrl --check      # verify models, driver, camera, profiles
 powershell -File scripts\build_exe.ps1           # build\main.dist\AIRCTRL.exe (fast start)
@@ -204,7 +204,7 @@ an exe that builds successfully and then fails at runtime, so always run
 - profile editor GUI, first-run wizard
 - click-through always-on-top HUD
 - profiles for default / cod / silenthill2 / tekken8
-- **111 unit tests**, plus a live hardware test
+- **113 unit tests**, plus a live hardware test
 
 **Measured on the development machine** (1080p webcam, 6-core CPU):
 

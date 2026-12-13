@@ -107,7 +107,8 @@ try {
         $args += "--include-data-dir=$vgClient=vgamepad/win/vigem/client"
     }
     if (-not $Console) {
-        $args += "--windows-disable-console"
+        # Current flag; the old --windows-disable-console still works but warns.
+        $args += "--windows-console-mode=disable"
     }
     # Build the root launcher, never airctrl\__main__.py: pointing Nuitka at a file
     # inside the package flattens it and types.py then shadows the stdlib "types"
