@@ -4,11 +4,8 @@ from __future__ import annotations
 import argparse
 import sys
 import time
-from pathlib import Path
 
-from .paths import find_root, models_dir, profiles_dir
-
-ROOT = Path(__file__).resolve().parent.parent
+from .paths import data_dir, find_root, models_dir, profiles_dir
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -45,7 +42,7 @@ def main(argv: list[str] | None = None) -> int:
     from .engine import Engine, EngineConfig
     from .mapping import Profile
 
-    profile_path = ROOT / "profiles" / f"{args.profile}.yaml"
+    profile_path = profiles_dir() / f"{args.profile}.yaml"
     try:
         profile = Profile.load(profile_path)
     except FileNotFoundError:
@@ -62,7 +59,7 @@ def main(argv: list[str] | None = None) -> int:
         fps=args.fps,
         backend=args.backend,
         pose_model="pose_landmarker_full.task" if args.pose == "full" else "pose_landmarker_lite.task",
-        data_dir=ROOT / "data",
+        data_dir=data_dir(),
     )
     engine = Engine(cfg, profile)
 
@@ -106,7 +103,7 @@ def main(argv: list[str] | None = None) -> int:
 
     # First run (or --wizard): walk the four checks that catch almost every
     # "it doesn't work" report, before the user has to file one.
-    first_run_marker = ROOT / "data" / ".setup_complete"
+    first_run_marker = data_dir() / ".setup_complete"
     if args.wizard or not first_run_marker.exists():
         from .ui.wizard import Wizard
 
