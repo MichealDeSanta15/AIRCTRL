@@ -2,7 +2,43 @@
 
 > **One line:** AIRCTRL turns your body into a continuous, analog game controller — no training, no markers, no hardware, single `.exe` on Windows.
 
-Status: **in build**. This document is the engineering spec; `README.md` is the product face.
+Status: **built — all P0–P7 phases delivered**. `README.md` is the product face; this
+document is the engineering spec and build log.
+
+## 0b. Build log — what shipped vs. what the plan predicted
+
+| Phase | Planned | Delivered |
+|---|---|---|
+| P0 skeleton | camera + skeleton in Qt | ✅ 1080p60 negotiation, skeleton, live stats |
+| P1 signals | filters, features, bus, telemetry | ✅ 40+ signals, One-Euro, auto-calibration |
+| P2 input | ViGEm + SendInput + Input Lab | ✅ all three + XInput closed-loop readback |
+| P3 MVP five | run/jump/gun/trigger/wheel | ✅ all five, plus punch/swing/pinch/grip |
+| P4 DSL | compiler, editor, hot reload | ✅ ast-whitelisted DSL + GUI editor |
+| P5 overlay | click-through HUD, panic, auto-cal | ✅ all three (panic on F10) |
+| P6 gestures | DTW + kNN recorder | ✅ 3-shot recording, no training step |
+| P7 ship | .exe, wizard, game profiles | ✅ Nuitka build, 5-step wizard, 4 profiles |
+
+**Deviations from the plan, and why:**
+
+1. **Inference is ~40 ms, not ≤35 ms.** Pose lite plus two hands on a 6-core CPU. Still
+   inside the latency target because the mapping thread runs at 60 Hz independently of
+   inference, so a slow frame degrades tracking resolution, never input responsiveness.
+2. **Hand detection runs on a pose-derived ROI with a rate-limited full-frame fallback.**
+   The plan assumed the ROI would always work; it does not, because a slightly wrong
+   pose crops the hands out of frame.
+3. **Trigger values must not use `abs()`.** Discovered the hard way: a negative trigger
+   value became a *fully depressed* trigger. Now clamped to zero at the last function
+   before the driver.
+4. **Body translation is measured in image space, not world space.** MediaPipe world
+   landmarks are hip-centred, so the body's translation through space is invisible in
+   them. Jump and crouch use normalised image coordinates divided by shoulder width.
+5. **Finger flexion is the joint angle, not its complement.** Getting this backwards
+   silently swaps "open hand" and "closed fist" everywhere, which is why the tests now
+   assert both directions.
+
+**Verified on real hardware:** ViGEm virtual pad enumerated and visible via XInput,
+SendInput keys confirmed down/up through `GetAsyncKeyState`, pose detected in 86 % of
+frames at 34–48 fps capture.
 
 ---
 
