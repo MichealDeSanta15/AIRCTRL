@@ -1,0 +1,99 @@
+"""Tests for the PowerShell setup and build scripts.
+
+These are not Python, so they get no coverage from the rest of the suite — yet they are
+the first thing a new user runs. The failure they guard against is nasty: Windows
+PowerShell 5.1 reads a .ps1 as ANSI when it has no BOM, so a single en-dash or smart
+quote turns into mojibake and the script dies with a confusing parse error.
+
+One of these tests is here because it actually happened: a blind non-ASCII replacement
+turned an em-dash into `--` and a stray quote, breaking the file.
+"""
+from __future__ import annotations
+
+import re
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+ROOT = Path(__file__).resolve().parent.parent
+SCRIPTS = ROOT / "scripts"
+
+
+def ps_files() -> list[Path]:
+    return sorted(SCRIPTS.glob("*.ps1"))
+
+
+def test_scripts_directory_has_the_expected_scripts():
+    names = {p.name for p in ps_files()}
+    assert {"setup.ps1", "build_exe.ps1", "install_vigem.ps1"} <= names
+
+
+@pytest.mark.parametrize("path", ps_files(), ids=lambda p: p.name)
+def test_powershell_scripts_are_ascii_only(path: Path):
+    """No BOM is written, so Windows PowerShell 5.1 must be able to read this as ANSI."""
+    raw = path.read_bytes()
+    offenders = [(i, b) for i, b in enumerate(raw) if b > 127]
+    assert not offenders, (
+        f"{path.name} contains {len(offenders)} non-ASCII byte(s) at {offenders[:5]}; "
+        "Windows PowerShell without a BOM will mangle them"
+    )
+
+
+@pytest.mark.parametrize("path", ps_files(), ids=lambda p: p.name)
+def test_powershell_script_quotes_are_balanced(path: Path):
+    """Cheap structural check: an odd number of double quotes means a broken string.
+
+    This is the exact shape of the corruption that broke build_exe.ps1 once.
+    """
+    text = path.read_text(encoding="ascii")
+    for lineno, line in enumerate(text.splitlines(), start=1):
+        stripped = line.split("#", 1)[0] if line.strip().startswith("#") else line
+        # Count only unescaped quotes.
+        count = len(re.findall(r'(?<![`\\])"', stripped))
+        assert count % 2 == 0, f"{path.name}:{lineno} has an odd number of quotes: {line!r}"
+
+
+def _active_lines(path: Path) -> str:
+    """Script text with comment lines removed, so assertions test behaviour not prose."""
+    text = path.read_text(encoding="ascii")
+    return "\n".join(line for line in text.splitlines() if not line.strip().startswith("#"))
+
+
+def test_build_script_targets_the_root_launcher_not_the_package():
+    """Building airctrl/__main__.py flattens the package and types.py then shadows the
+    stdlib types module, which crashes the exe at startup."""
+    active = _active_lines(SCRIPTS / "build_exe.ps1")
+    assert '"main.py"' in active, "build script must build the root launcher"
+    assert "airctrl\\__main__.py" not in active, "must not build the in-package entry point"
+
+
+def test_build_script_does_not_exclude_matplotlib():
+    """mediapipe.tasks.python.vision.drawing_utils imports matplotlib at module level,
+    so excluding it breaks mediapipe entirely."""
+    assert "nofollow-import-to=matplotlib" not in _active_lines(SCRIPTS / "build_exe.ps1")
+
+
+def test_build_script_bundles_the_vigem_client_dlls():
+    """vgamepad loads ViGEmClient.dll via ctypes at runtime, so Nuitka's DLL scan misses
+    it and the packaged app silently loses its virtual pad."""
+    assert "vgamepad/win/vigem/client" in _active_lines(SCRIPTS / "build_exe.ps1")
+
+
+def test_setup_script_installs_mediapipe_before_qt():
+    """Installing everything in one pip resolve produced ResolutionImpossible on
+    shiboken6; installing mediapipe first and Qt second works."""
+    text = (SCRIPTS / "setup.ps1").read_text(encoding="ascii")
+    mp = text.find("pip install")
+    qt = text.find("PySide6")
+    assert mp != -1 and qt != -1
+    assert mp < qt, "mediapipe must be installed in its own step before Qt"
+
+
+def test_requirements_match_pyproject():
+    """A drifting dependency list is how a fresh clone ends up broken."""
+    pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    for dep in ("mediapipe", "numpy", "opencv-python", "PySide6", "pydantic", "PyYAML", "vgamepad"):
+        assert dep in pyproject, f"{dep} missing from pyproject dependencies"

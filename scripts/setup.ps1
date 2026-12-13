@@ -1,7 +1,7 @@
 # Quick-start for a fresh clone.
 #
 # Idempotent: safe to re-run. Creates the venv, installs deps in the order that
-# actually resolves (MediaPipe first, then Qt — see docs/INSTALL.md for why), fetches
+# actually resolves (MediaPipe first, then Qt --" see docs/INSTALL.md for why), fetches
 # models, and runs the self-check.
 
 $ErrorActionPreference = "Stop"

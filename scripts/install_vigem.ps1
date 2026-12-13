@@ -1,4 +1,4 @@
-# Install ViGEmBus — the virtual Xbox 360 controller driver.
+# Install ViGEmBus --" the virtual Xbox 360 controller driver.
 #
 # ViGEmBus is what lets AIRCTRL present itself to Windows as a real controller, which
 # is the only way to get analog sticks and triggers into an unmodified game.

@@ -1,5 +1,5 @@
 [ok]   model pose_landmarker_lite.task (5.8 MB)
 [ok]   model hand_landmarker.task (7.8 MB)
-[fail] mediapipe not installed
+[ok]   mediapipe 1.4.0
 [warn] vigem check failed: Could not find module 'Z:\Airctrl\build\MAIN~1.DIS\vgamepad\win\vigem\client\x64\ViGEmClient.dll' (or one of its dependencies). Try using the full path with constructor syntax.
 [ok]   cameras: 0 (640x480), 1 (640x480)
