@@ -59,12 +59,12 @@ Control schemes are YAML files, not code.
 
 ## What makes it different
 
-**1. Signals, not poses.** 30+ named signals, all continuous and confidence-scored.
+**1. Signals, not poses.** 51 named signals, all continuous and confidence-scored.
 See the full catalogue in [`docs/PLAN.md`](docs/PLAN.md).
 
 **2. Latency compensation.** A One-Euro filter adapts its smoothing to your speed, so a
 still hand is rock-steady and a fast hand is not dragged behind. Measured
-motion-to-pad: **16 ms median, 46 ms p95**.
+motion-to-pad: **20 ms median, 57 ms p95**.
 
 **3. Physics props.** The virtual steering wheel is a rigid body with stiffness,
 damping, a grip-engage threshold and a spring return. `atan2(right - left)` — what
@@ -188,7 +188,7 @@ powershell -File scripts\build_exe.ps1           # single .exe via Nuitka
 
 - capture (1080p60, MJPG negotiation, newest-frame ring)
 - tracking: pose + hands with upper-body ROI and full-frame fallback
-- 40+ continuous signals with per-signal filter tuning
+- 51 continuous signals with per-signal filter tuning
 - physics props (wheel / sword / gun)
 - YAML mapping DSL with ast-whitelisted expressions and context modes
 - ViGEm virtual Xbox pad with SendInput fallback
