@@ -330,12 +330,19 @@ class Engine:
         self.mapper.release_all()
         self.profile = profile
         self.mapper = MappingRuntime(profile, self.cfg.map_hz)
+        # Carry the response shaping over. Rebuilding the runtime without this silently
+        # reset sensitivity/smoothing to 1.0 on every profile switch, while the
+        # calibration file still claimed otherwise.
+        self.mapper.sensitivity = self.calib.sensitivity
+        self.mapper.smoothing = self.calib.smoothing
         self.backend.close()
         self.backend = create_backend(self.cfg.backend)
 
     def apply_calibration(self, calib: Calibration) -> None:
         self.calib = calib
         self.bus.calib = calib
+        self.mapper.sensitivity = calib.sensitivity
+        self.mapper.smoothing = calib.smoothing
         calib.save(self.cfg.data_dir / self.cfg.calibration_file)
 
     @property
