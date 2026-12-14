@@ -221,7 +221,7 @@ profiles are safe to share.
 
 ## Ships with profiles for
 
-`default` (sandbox) · `cod` · `silenthill2` · `tekken8`
+`desk` (seated, no legs needed) · `default` (sandbox) · `cod` · `silenthill2` · `tekken8`
 
 ## Project layout
 
