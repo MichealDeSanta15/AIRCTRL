@@ -244,7 +244,7 @@ airctrl/
 ## Development
 
 ```powershell
-.venv\Scripts\python.exe -m pytest tests -q      # 113 unit tests, no hardware needed
+.venv\Scripts\python.exe -m pytest tests -q      # 137 unit tests, no hardware needed
 .venv\Scripts\python.exe tests\test_live.py      # end-to-end, needs camera + driver
 .venv\Scripts\python.exe -m airctrl --check      # verify models, driver, camera, profiles
 powershell -File scripts\build_exe.ps1           # build\main.dist\AIRCTRL.exe (fast start)
@@ -263,16 +263,19 @@ an exe that builds successfully and then fails at runtime, so always run
 - capture (1080p60, MJPG negotiation, newest-frame ring)
 - tracking: pose + hands with upper-body ROI and full-frame fallback
 - 51 continuous signals with per-signal filter tuning
+- **auto-centering** — every pose-driven axis is measured against your neutral pose
+- **locomotion without legs** — torso-bob cadence when the feet are out of frame
 - physics props (wheel / sword / gun)
 - YAML mapping DSL with ast-whitelisted expressions and context modes
 - ViGEm virtual Xbox pad with SendInput fallback
 - XInput readback (closed-loop Input Lab)
 - live calibration with suggestions learned from your movement
+- **live tuning** — per-axis input→output readout, adjustable without touching YAML
+- **`--diagnose`** — names the failure mode of every signal on your machine
 - custom gestures via DTW + kNN
-- profile editor GUI, first-run wizard
-- click-through always-on-top HUD
-- profiles for default / cod / silenthill2 / tekken8
-- **113 unit tests**, plus a live hardware test
+- profile editor GUI, first-run wizard, click-through always-on-top HUD
+- profiles for desk / default / cod / silenthill2 / tekken8
+- **137 unit tests**, plus a live hardware test
 
 **Measured on the development machine** (1080p webcam, 6-core CPU):
 
