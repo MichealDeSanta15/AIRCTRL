@@ -35,6 +35,8 @@ WATCHED: list[tuple[str, str, float, float]] = [
     ("body.crouch", "crouch", 0.10, 0.20),
     ("body.jump", "jump impulse", 0.08, 0.30),
     ("body.cadence", "step/bob pace", 0.10, 0.60),
+    ("body.step_cadence", "footfall pace", 0.10, 0.60),
+    ("body.bob_cadence", "torso bob pace", 0.10, 0.60),
     ("body.speed", "walk speed", 0.05, 0.20),
     ("hand.L.grip", "left grip", 0.20, 0.30),
     ("hand.R.grip", "right grip", 0.20, 0.30),
