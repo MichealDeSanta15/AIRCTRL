@@ -15,6 +15,10 @@ powershell -ExecutionPolicy Bypass -File scripts\setup.ps1
 Stand about two metres back. Lean to move, run in place to sprint, jump to jump,
 make a finger-gun to aim, drop your thumb to fire.
 
+**Sitting at a desk?** Read [`docs/QUICKSTART.md`](docs/QUICKSTART.md) and start with
+the `desk` profile — the webcam cannot see your legs, so footstep-driven movement
+cannot work, and the desk profile uses torso lean and hand position instead.
+
 ---
 
 ## Why this exists
