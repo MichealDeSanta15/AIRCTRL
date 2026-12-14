@@ -118,6 +118,7 @@ Full setup, including troubleshooting: [`docs/INSTALL.md`](docs/INSTALL.md).
 | `F10` | **Panic** — instant output neutralisation |
 | `F9` | Start / stop the engine |
 | `F8` | Toggle the click-through HUD |
+| `F7` | Recenter — relearn your neutral pose |
 
 ## When it doesn't work
 
@@ -138,6 +139,21 @@ Then it reports, per signal, which of these is wrong:
 | **noisy** | Moves, but no stable rest value | Usable on a centred axis, never as a trigger |
 
 It also tells you **what the camera can see**, which is usually the answer.
+
+### "It moves, but it feels wrong"
+
+Open the **Tuning** tab. Every axis shows both ends of its own pipeline:
+
+```
+body.lean.x  →  input +0.02  →  output +0.00     deadzone 0.18  curve 1.20  [invert] [centre]
+```
+
+- `input` far from zero while you stand still → a **centring** problem. Press Recenter.
+- `input` moves but `output` stays near zero → the **deadzone** is eating it. Lower it.
+- Moves the wrong way → tick **invert**.
+- Too twitchy → raise **Smoothing**; too sluggish → raise **Sensitivity**.
+
+Changes apply instantly and *Save to profile* writes them to the YAML.
 
 ### "The camera rotates on its own"
 

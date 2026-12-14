@@ -313,6 +313,10 @@ class Profile:
                 d["curve"] = a.curve
             if a.invert:
                 d["invert"] = True
+            if a.invert_source:
+                # Easy to forget, and losing it silently flips an axis: the desk profile
+                # relies on this for forward/back and camera pitch.
+                d["invert_source"] = True
             if a.scale != 1.0:
                 d["scale"] = a.scale
             if a.offset:
@@ -456,6 +460,14 @@ class MappingRuntime:
         self._gate_cache: dict[str, CompiledExpr] = {}
         # Auto-centering: the fix for "the camera rotates on its own". See centering.py.
         self.centering = CenteringBank(capture_seconds=1.5, hz=tick_hz)
+        # Response shaping, adjustable live from the dashboard. Profile deadzones are
+        # guesses; these let the player correct them without editing YAML.
+        self.sensitivity = 1.0
+        self.smoothing = 1.0
+        # Last centred input and output per axis, for the tuning UI. Without this the
+        # user can only see the end result, not which stage is misbehaving.
+        self.last_input: dict[str, float] = {}
+        self.last_output: dict[str, float] = {}
 
     @property
     def centering_active(self) -> bool:
@@ -490,6 +502,12 @@ class MappingRuntime:
             value = max(0.0, value)
         v = value * amap.scale + amap.offset
         v = _shape(v, amap.deadzone, amap.curve)
+
+        # Global sensitivity, applied after the deadzone so the deadzone keeps its
+        # authored meaning. Clamped, because overshooting past full deflection is not
+        # "more sensitive", it is just a stick pinned at the edge.
+        if self.sensitivity != 1.0:
+            v = max(-1.0, min(1.0, v * self.sensitivity))
         if amap.invert:
             v = -v
         # Map shaped -1..1 (or 0..1 for triggers) into the target's range.
@@ -513,11 +531,15 @@ class MappingRuntime:
             raw = self.centering.feed(amap.target, raw, self._t)
 
         target = self._target_for(amap, raw)
-        if amap.response_ms > 0:
-            alpha = 1.0 - pow(2.718281828, -self.dt / (amap.response_ms / 1000.0))
+        self.last_input[amap.target] = raw
+
+        response_ms = amap.response_ms * (self.smoothing if amap.response_ms else 0.0)
+        if response_ms > 0:
+            alpha = 1.0 - pow(2.718281828, -self.dt / (response_ms / 1000.0))
             prev = self._axis_state.get(amap.target, target)
             target = prev + (target - prev) * alpha
         self._axis_state[amap.target] = target
+        self.last_output[amap.target] = target
         out[amap.target] = target
 
     def _apply_button(self, bmap: ButtonMap, value: float) -> None:

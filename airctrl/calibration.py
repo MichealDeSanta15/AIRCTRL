@@ -38,6 +38,13 @@ class Calibration:
     samples: int = 0
     version: int = 1
 
+    # Response shaping. These exist because profile deadzones are educated guesses: how
+    # far someone must lean before an axis moves, and how much smoothing feels right,
+    # depends on the person and the camera. Two global knobs cover almost all of that
+    # tuning without hand-editing YAML.
+    sensitivity: float = 1.0  # multiplies stick deflection. >1 = moves sooner
+    smoothing: float = 1.0  # multiplies every response_ms. >1 = steadier, slower
+
     # ------------------------------------------------------------------ io
 
     @classmethod

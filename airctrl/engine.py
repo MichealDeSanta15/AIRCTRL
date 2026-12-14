@@ -81,6 +81,10 @@ class Snapshot:
     centering: bool = False  # True while learning the neutral pose
     neutral: dict[str, float] = field(default_factory=dict)
     legs_visible: bool = False
+    axis_input: dict[str, float] = field(default_factory=dict)
+    axis_output: dict[str, float] = field(default_factory=dict)
+    sensitivity: float = 1.0
+    smoothing: float = 1.0
 
 
 class Engine:
@@ -99,6 +103,8 @@ class Engine:
 
         self.profile = profile or Profile()
         self.mapper = MappingRuntime(self.profile, self.cfg.map_hz)
+        self.mapper.sensitivity = self.calib.sensitivity
+        self.mapper.smoothing = self.calib.smoothing
 
         self.capture: Capture | None = None
         self.tracker: Tracker | None = None
@@ -144,6 +150,8 @@ class Engine:
             MODELS, pose_model=self.cfg.pose_model, hand_roi=self.cfg.hand_roi
         )
         self.mapper = MappingRuntime(self.profile, self.cfg.map_hz)
+        self.mapper.sensitivity = self.calib.sensitivity
+        self.mapper.smoothing = self.calib.smoothing
 
         self._running.set()
         self._threads = [
@@ -180,6 +188,17 @@ class Engine:
     def recenter(self) -> None:
         """Start a fresh neutral capture on the next ticks."""
         self.mapper.recenter()
+
+    def set_response(self, sensitivity: float | None = None, smoothing: float | None = None) -> None:
+        """Live response shaping from the tuning UI, persisted to calibration."""
+        if sensitivity is not None:
+            self.mapper.sensitivity = float(sensitivity)
+            self.calib.sensitivity = float(sensitivity)
+        if smoothing is not None:
+            self.mapper.smoothing = float(smoothing)
+            self.calib.smoothing = float(smoothing)
+        with contextlib.suppress(Exception):
+            self.calib.save(self.cfg.data_dir / self.cfg.calibration_file)
 
     def resume(self) -> None:
         self._panic.clear()
@@ -301,6 +320,10 @@ class Engine:
             centering=self.mapper.centering_active,
             neutral=self.mapper.centering.snapshot(),
             legs_visible=self.bus.get("body.legs", 0.0) > 0.5,
+            axis_input=dict(self.mapper.last_input),
+            axis_output=dict(self.mapper.last_output),
+            sensitivity=self.mapper.sensitivity,
+            smoothing=self.mapper.smoothing,
         )
 
     def set_profile(self, profile: Profile) -> None:

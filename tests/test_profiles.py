@@ -29,6 +29,7 @@ def test_round_trip_preserves_everything():
             {"target": "pad.left_x", "from": "body.lean.x", "deadzone": 0.11, "curve": 1.4,
              "response_ms": 40, "invert": True},
             {"target": "pad.rt", "from": "body.speed", "clamp": [0.0, 0.8]},
+            {"target": "pad.left_y", "from": "body.lean.z", "invert_source": True},
         ],
         "buttons": [
             {"target": "pad.a", "from": "body.jump", "when": "> 0.6", "hold_ms": 80,
@@ -57,6 +58,10 @@ def test_round_trip_preserves_everything():
         assert a.invert == b.invert
         assert a.lo == b.lo and a.hi == b.hi
 
+    assert restored.axes[0].invert is True
+    # invert_source must survive a round trip. Losing it silently flips an axis, and the
+    # shipped desk profile depends on it for forward/back and camera pitch.
+    assert restored.axes[2].invert_source is True
     assert restored.buttons[0].latch is True
     assert restored.buttons[0].hold_ms == 80
     assert restored.buttons[0].cooldown_ms == 400

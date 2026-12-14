@@ -41,6 +41,7 @@ from ..gestures import frame_vector
 from ..input_backend import XInputReader
 from ..mapping import Profile
 from .overlay import draw_skeleton
+from .tuning import TuningTab
 from .widgets import PadView, SignalBar, Sparkline
 
 ROOT = Path(__file__).resolve().parent.parent.parent
@@ -464,6 +465,13 @@ class ProfileTab(QWidget):
         self.populate()
         self.window.flash("Profiles reloaded")
 
+    def current_path(self):
+        """Path of the profile highlighted in the list, if any."""
+        item = self.list.currentItem()
+        if item is None:
+            return None
+        return Path(item.data(Qt.ItemDataRole.UserRole))
+
     def _preview(self, *_args) -> None:
         item = self.list.currentItem()
         if item is None:
@@ -515,6 +523,9 @@ class ProfileTab(QWidget):
             QMessageBox.warning(self, "Profile has problems", "\n".join(problems))
         self.engine.set_profile(prof)
         self.window.flash(f"Profile applied: {prof.name}")
+        # Tuning must follow the active profile, or its sliders would edit the previous
+        # one's mappings while the engine runs a different profile.
+        self.window.tuning.rebuild()
 
 
 class GestureTab(QWidget):
@@ -669,8 +680,10 @@ class MainWindow(QWidget):
         self.dash = DashboardTab(engine, self)
         self.calib = CalibrationTab(engine, self)
         self.profiles = ProfileTab(engine, self)
+        self.tuning = TuningTab(engine, self)
         self.gestures = GestureTab(engine, self)
         self.tabs.addTab(self.dash, "Live")
+        self.tabs.addTab(self.tuning, "Tuning")
         self.tabs.addTab(self.calib, "Calibration")
         self.tabs.addTab(self.profiles, "Profiles")
         self.tabs.addTab(self.gestures, "Gestures")
@@ -700,6 +713,14 @@ class MainWindow(QWidget):
     def set_overlay(self, controller) -> None:
         """Handed in by the entry point after the window exists."""
         self._overlay = controller
+
+    def current_profile_path(self):
+        """Path of the profile currently loaded, for saving tuning changes."""
+        return self.profiles.current_path()
+
+    def reload_profile_view(self) -> None:
+        self.profiles.populate()
+        self.tuning.rebuild()
 
     # ------------------------------------------------------------------ actions
 
@@ -754,6 +775,8 @@ class MainWindow(QWidget):
         current = self.tabs.currentWidget()
         if current is self.dash:
             self.dash.refresh(snap)
+        elif current is self.tuning:
+            self.tuning.refresh(snap)
         elif current is self.calib:
             self.calib.refresh(snap)
         elif current is self.gestures:
